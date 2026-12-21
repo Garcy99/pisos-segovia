@@ -166,7 +166,7 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                     Fact(Icons.Outlined.Bed, l.rooms?.toString() ?: "—", "hab.", Modifier.weight(1f))
                     Fact(Icons.Outlined.Bathtub, l.baths?.toString() ?: "—", "baños", Modifier.weight(1f))
                     Fact(Icons.Outlined.SquareFoot, l.area?.toString() ?: "—", "m²", Modifier.weight(1f))
-                    Fact(Icons.Outlined.Layers, l.floor?.let { if (it.first().isDigit()) "${it.trimEnd('ª')}ª" else it.take(6) } ?: "—", "planta", Modifier.weight(1f))
+                    Fact(Icons.Outlined.Layers, l.floor?.takeIf { it.isNotBlank() }?.let { if (it.first().isDigit()) "${it.trimEnd('ª')}ª" else it.take(6) } ?: "—", "planta", Modifier.weight(1f))
                 }
                 val extra = listOfNotNull(
                     l.areaUseful?.let { "$it m² útiles" },

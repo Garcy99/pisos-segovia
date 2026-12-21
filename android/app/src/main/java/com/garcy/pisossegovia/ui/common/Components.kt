@@ -94,7 +94,7 @@ fun factsLine(l: Listing): String = listOfNotNull(
     l.rooms?.let { if (it == 1) "1 hab" else "$it hab" },
     l.baths?.let { if (it == 1) "1 baño" else "$it baños" },
     l.area?.let { "$it m²" },
-    l.floor?.let { f -> if (f.first().isDigit()) "${f.trimEnd('ª')}ª planta" else f.replaceFirstChar { it.uppercase() } },
+    l.floor?.takeIf { it.isNotBlank() }?.let { f -> if (f.first().isDigit()) "${f.trimEnd('ª')}ª planta" else f.replaceFirstChar { it.uppercase() } },
 ).joinToString(" · ")
 
 @Composable
