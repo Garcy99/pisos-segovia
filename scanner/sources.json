@@ -23,7 +23,8 @@
    "detail": "-es(\\d+)\\.html$", "photos": "dir"},
   {"id": "ambito", "name": "Ámbito Segovia", "web": "https://www.ambitosegovia.es", "kind": "crawl",
    "start": ["https://www.ambitosegovia.es/"], "pages": "https://www.ambitosegovia.es/page/{n}/",
-   "detail": "ambitosegovia\\.es/propiedad/([^/?#]+)/?$", "photos": "gallery"},
+   "detail": "ambitosegovia\\.es/propiedad/([^/?#]+)/?$", "photos": "gallery",
+   "area_rx": "\\b[A-Z]{2,3}\\.\\d{2,6}\\s+(\\d{2,4})\\b"},
   {"id": "alrealty", "name": "Alrealty", "web": "https://alrealty.es", "kind": "crawl",
    "start": ["https://alrealty.es/venta"],
    "detail": "alrealty\\.es/inmueble/([^/?#]+)$", "photos": "dir"}

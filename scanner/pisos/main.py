@@ -157,6 +157,12 @@ def scan_agency(src: dict, prev_by_id: dict, cache: dict, today: str, limit: int
                 outside += 1
                 continue
         cache[c.url] = {"checked": today, "detail": today}
+        if src.get("area_rx"):  # superficie en una posición fija propia de esa web
+            am = re.search(src["area_rx"], d["main"][:800])
+            if am and 15 <= int(am.group(1)) <= 5000:
+                d["area"] = int(am.group(1))
+        if d["areaUseful"] and d["area"] and d["areaUseful"] > d["area"] * 1.3:
+            d["areaUseful"] = None  # útiles muy por encima de construidos: dato mal leído
         l = {
             "id": lid, "src": src["id"], "srcName": src["name"], "srcKind": "agencia", "url": c.url,
             "title": _title(d, typ, loc), "type": typ, "price": price,

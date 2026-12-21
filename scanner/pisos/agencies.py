@@ -151,6 +151,8 @@ def inmovirtual_iframe(net: Net, src: dict) -> list[Candidate]:
 def _sitemap_urls(net: Net, url: str, depth: int = 0) -> list[str]:
     r = net.get(url)
     if r is None or r.status_code != 200:
+        if depth == 0:
+            raise RuntimeError(f"sitemap no disponible (HTTP {r.status_code if r is not None else 'sin respuesta'})")
         return []
     locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", r.text)
     out = []
@@ -205,9 +207,12 @@ def crawl(net: Net, src: dict) -> list[Candidate]:
     n = 2
     while pages:
         url = pages.pop(0)
-        html = net.html(url)
-        if not html:
+        r = net.get(url)
+        if r is None or r.status_code != 200:
+            if not out:
+                raise RuntimeError(f"listado no disponible (HTTP {r.status_code if r is not None else 'sin respuesta'})")
             break
+        html = r.text
         soup = BeautifulSoup(html, "html.parser")
         new = 0
         for a in soup.find_all("a", href=True):
