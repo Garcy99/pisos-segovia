@@ -63,11 +63,16 @@ def inmovirtual(net: Net, src: dict) -> list[Candidate]:
             key = m.group(4)
             if key in out:
                 continue
+            # subir hasta la tarjeta de ESTE anuncio: nunca a un bloque que contenga otros anuncios
             card = a
-            for _ in range(8):  # subir hasta la tarjeta que contiene precio y título
-                if card.parent is None:
+            for _ in range(8):
+                parent = card.parent
+                if parent is None:
                     break
-                card = card.parent
+                keys = {mm.group(4) for x in parent.find_all("a", href=True) if (mm := rx.search(x["href"]))}
+                if len(keys) > 1:
+                    break
+                card = parent
                 if "€" in card.get_text() and len(card.get_text()) > 80:
                     break
             text = re.sub(r"\s+", " ", card.get_text(" "))

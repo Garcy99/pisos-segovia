@@ -62,8 +62,28 @@ def is_rental(*texts: str | None) -> bool:
 
 # ---------------------------------------------------------------- números
 
-PRICE_RX = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.\s ]\d{3})+|\d{4,7})(?:,\d{2})?\s?(?:€|eur\b|euros)", re.I)
-PRICE_RX2 = re.compile(r"€\s?(\d{1,3}(?:[.\s ]\d{3})+|\d{4,7})")
+# Solo el punto vale como separador de miles: con espacios, "5 hab. 318.990 €" se leía 5.318.990 €
+PRICE_RX = re.compile(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d{4,7})(?:,\d{2})?\s?(?:€|eur\b|euros)(?!\s*/\s*m)", re.I)
+PRICE_RX2 = re.compile(r"€\s?(\d{1,3}(?:\.\d{3})+|\d{4,7})(?![\d.])")
+# Precio anterior tachado: "Rebajado 425.000 € - 25 %" o "antes 425.000 €"
+OLD_PRICE = re.compile(r"^\s*-\s*\d{1,2}\s*%")
+OLD_PRICE_BEFORE = re.compile(r"(antes|precio anterior|precio original|era de)\s*:?\s*$", re.I)
+
+
+def price_candidates(text: str | None, lo: int = 10_000, hi: int = 20_000_000) -> list[int]:
+    """Precios de venta que aparecen en el texto, en orden, sin los precios anteriores tachados."""
+    out = []
+    if not text:
+        return out
+    for rx in (PRICE_RX, PRICE_RX2):
+        for m in rx.finditer(text):
+            v = parse_int(m.group(1))
+            if not v or not lo <= v <= hi:
+                continue
+            if OLD_PRICE.match(text[m.end(): m.end() + 12]) or OLD_PRICE_BEFORE.search(text[max(0, m.start() - 25): m.start()]):
+                continue
+            out.append((m.start(), v))
+    return [v for _, v in sorted(out)]
 
 
 def parse_int(s: str | None) -> int | None:
@@ -74,14 +94,8 @@ def parse_int(s: str | None) -> int | None:
 
 
 def first_price(text: str | None, lo: int = 10_000, hi: int = 20_000_000) -> int | None:
-    if not text:
-        return None
-    for rx in (PRICE_RX, PRICE_RX2):
-        for m in rx.finditer(text):
-            v = parse_int(m.group(1))
-            if v and lo <= v <= hi:
-                return v
-    return None
+    c = price_candidates(text, lo, hi)
+    return c[0] if c else None
 
 
 def parse_area(s: str | None) -> int | None:

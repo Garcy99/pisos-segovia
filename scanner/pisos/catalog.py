@@ -26,15 +26,24 @@ def merge(prev: dict | None, fresh: list[dict], ok_sources: set[str], today: str
             prices = list(p.get("prices") or [])
             f["lastSeen"] = max(p.get("lastSeen", seen_on), seen_on)
             # conservar datos que hoy no han llegado (p. ej. el email trae menos datos que la ficha)
+            # (en inmobiliarias la ficha manda: el precio nunca se hereda; "a consultar" es un dato válido)
             for k, v in p.items():
+                if k == "price" and f.get("srcKind") == "agencia":
+                    continue
                 if f.get(k) in (None, [], "") and v not in (None, [], ""):
                     f[k] = v
         else:
             f["firstSeen"] = seen_on
             prices = []
             f["lastSeen"] = seen_on
-        if f.get("price") and (not prices or prices[-1][1] != f["price"]):
-            prices.append([seen_on, f["price"]])
+        cur = f.get("price")
+        if not cur:
+            prices = []
+        else:
+            # puntos absurdos (más del doble o menos de la mitad) son errores de lectura antiguos
+            prices = [pt for pt in prices if 0.5 <= pt[1] / cur <= 2.0]
+            if not prices or prices[-1][1] != cur:
+                prices.append([seen_on, cur])
         f["prices"] = prices[-20:]
         f["active"] = True
         f.pop("removedAt", None)

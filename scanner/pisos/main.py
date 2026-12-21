@@ -26,6 +26,8 @@ DETAIL_REFRESH = 6    # con precio en el listado, la ficha completa se relee cad
 OP_LABEL = re.compile(r"(?:tipo\s*(?:de\s*)?operaci[óo]n|estado de la propiedad|operaci[óo]n)\s*:?\s*"
                       r"(alquiler|alquiler de temporada|traspaso|venta)", re.I)
 
+ASK_PRICE = re.compile(r"(precio\s+)?a\s+consultar|\bconsultar\b|precio a convenir|sin precio", re.I)
+
 GAZ: Gazetteer | None = None
 
 
@@ -87,6 +89,7 @@ def scan_agency(src: dict, prev_by_id: dict, cache: dict, today: str, limit: int
         stat["error"] = f"{type(e).__name__}: {str(e)[:150]}"
         return [], stat
     out, fetched, failed, skipped, outside = [], 0, 0, 0, 0
+    redirected: list[dict | None] = []
     for c in cands:
         lid = f"{src['id']}:{c.key}"
         t = classify_type(c.type_hint, c.title)
@@ -98,7 +101,10 @@ def scan_agency(src: dict, prev_by_id: dict, cache: dict, today: str, limit: int
             skipped += 1
             continue
         prevl = prev_by_id.get(lid)
-        if prevl and c.price and ce.get("detail") and days_between(ce["detail"], today) < DETAIL_REFRESH:
+        # ahorro: si la tarjeta del listado muestra el mismo precio que ya teníamos, no hace falta releer la
+        # ficha cada día. Si el precio de la tarjeta cambia (o no lo hay) se relee la ficha, que es la que manda.
+        if (prevl and c.price and c.price == prevl.get("price") and ce.get("detail")
+                and days_between(ce["detail"], today) < DETAIL_REFRESH):
             l = {k: v for k, v in prevl.items() if k not in ("firstSeen", "lastSeen", "prices", "active", "removedAt", "group")}
             l["price"] = c.price
             out.append(l)
@@ -122,7 +128,10 @@ def scan_agency(src: dict, prev_by_id: dict, cache: dict, today: str, limit: int
         if r.status_code != 200:
             continue  # 404/410: retirado
         if r.history and c.key not in (r.url or "") and urlparse(r.url).path.rstrip("/") != urlparse(c.url).path.rstrip("/"):
-            continue  # la ficha redirige a otra página (portada, listado): retirado
+            # la ficha redirige a otra página (portada, listado): retirado... salvo que la web nos esté
+            # bloqueando y redirija TODAS las fichas (se comprueba al final)
+            redirected.append(prevl)
+            continue
         try:
             d = extract_detail(r.text, r.url or c.url, src.get("photos", "gallery"), src.get("title", "h1"))
         except Exception:
@@ -134,10 +143,10 @@ def scan_agency(src: dict, prev_by_id: dict, cache: dict, today: str, limit: int
             cache[c.url] = {"checked": today, "skip": "no-venta-vivienda"}
             skipped += 1
             continue
-        price = d["price"] or c.price
-        if not price:
-            cache[c.url] = {"checked": today, "skip": "sin-precio"}
-            skipped += 1
+        # El precio sale SOLO de la ficha. Si la ficha dice "a consultar", el anuncio se guarda sin precio.
+        price = d["price"]
+        if not price and not ASK_PRICE.search(d["og_title"] or "") and not ASK_PRICE.search(d["main"][:800]):
+            skipped += 1  # no se ha podido leer el precio: mejor no publicar un dato dudoso
             continue
         texts = [d["title"], d["og_title"], c.title, d["description"]]
         loc = locate(title_names(d["title"]) + title_names(d["og_title"]) + c.names + _label_places(d["main"]),
@@ -159,9 +168,17 @@ def scan_agency(src: dict, prev_by_id: dict, cache: dict, today: str, limit: int
         out.append(l)
     stat.update(ok=True, count=len(out), found=len(cands), fetched=fetched, failed=failed, skipped=skipped,
                 outside=outside, secs=round(time.time() - t0), requests=net.requests)
+    stat["redirected"] = len(redirected)
     if cands and fetched and failed > fetched * 0.5:
         stat["ok"] = False  # demasiados fallos: no marcar como retirados los que no se han podido leer
         stat["error"] = f"{failed} de {fetched} fichas fallaron"
+    if fetched and len(redirected) >= max(5, fetched * 0.4):
+        # demasiadas fichas redirigidas a la vez: casi seguro un bloqueo temporal, no ventas reales
+        stat["ok"] = False
+        stat["error"] = f"la web redirigió {len(redirected)} de {fetched} fichas (posible bloqueo temporal)"
+        out += [{k: v for k, v in p.items() if k not in ("firstSeen", "lastSeen", "prices", "active", "removedAt", "group")}
+                for p in redirected if p]
+        stat["count"] = len(out)
     return out, stat
 
 
