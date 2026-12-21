@@ -23,6 +23,15 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -95,6 +104,32 @@ fun AppRoot(vm: MainViewModel) {
     }
 
     val open: (String) -> Unit = { id -> nav.navigate("ficha/${android.net.Uri.encode(id)}") }
+
+    val update by vm.update.collectAsStateWithLifecycle()
+    val progress by vm.updateProgress.collectAsStateWithLifecycle()
+    update?.let { info ->
+        AlertDialog(
+            onDismissRequest = { if (progress == null) vm.dismissUpdate() },
+            title = { Text("Nueva versión ${info.versionName}") },
+            text = {
+                Column {
+                    Text("Hay una versión nueva de Pisos Segovia. Se instala encima de la actual sin perder favoritos ni notas.")
+                    progress?.let { p ->
+                        Spacer(Modifier.height(16.dp))
+                        LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                        Text("Descargando… ${(p * 100).toInt()} %", style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { vm.startUpdate() }, enabled = progress == null) { Text("Actualizar") }
+            },
+            dismissButton = {
+                if (progress == null) TextButton(onClick = { vm.dismissUpdate() }) { Text("Más tarde") }
+            },
+        )
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },

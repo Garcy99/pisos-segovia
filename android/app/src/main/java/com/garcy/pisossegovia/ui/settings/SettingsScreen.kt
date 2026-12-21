@@ -127,9 +127,13 @@ fun SettingsScreen(vm: MainViewModel) {
 
         Section("Acerca de")
         Text("Pisos Segovia ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge)
-        TextButton(onClick = {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${BuildConfig.REPO}/releases/latest")))
-        }) { Text("Buscar actualización de la app") }
+        Text(
+            "La app comprueba sola si hay versión nueva al abrirse y te avisa con una notificación.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = { vm.checkUpdate(manual = true) }, modifier = Modifier.padding(vertical = 8.dp)) {
+            Text("Buscar actualizaciones")
+        }
         Text(
             "Mapas © OpenStreetMap contributors © CARTO. Los anuncios pertenecen a sus webs de origen; toca «Abrir» en cada ficha para verlos allí.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,

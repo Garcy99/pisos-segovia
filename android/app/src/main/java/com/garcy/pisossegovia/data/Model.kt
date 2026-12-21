@@ -132,7 +132,7 @@ fun formatPrice(p: Int?): String {
 }
 
 fun shortPrice(p: Int?): String = when {
-    p == null -> "?"
+    p == null -> "Consultar"
     p >= 1_000_000 -> String.format(java.util.Locale("es", "ES"), "%.2fM", p / 1_000_000.0).replace(",00M", "M")
     else -> "${(p + 500) / 1000}k"
 }

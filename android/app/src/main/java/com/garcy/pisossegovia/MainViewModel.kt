@@ -9,6 +9,8 @@ import com.garcy.pisossegovia.data.Filters
 import com.garcy.pisossegovia.data.Home
 import com.garcy.pisossegovia.data.Listing
 import com.garcy.pisossegovia.data.Sort
+import com.garcy.pisossegovia.data.UpdateInfo
+import com.garcy.pisossegovia.data.Updater
 import com.garcy.pisossegovia.data.UserData
 import com.garcy.pisossegovia.data.groupHomes
 import com.garcy.pisossegovia.data.matches
@@ -41,11 +43,52 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         hs.filter { it.id !in u.hidden && it.matches(u.filters) }.sortHomes(u.sort)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** Versión nueva disponible (null = al día) y progreso de su descarga (null = no se descarga). */
+    val update = MutableStateFlow<UpdateInfo?>(null)
+    val updateProgress = MutableStateFlow<Float?>(null)
+
     init {
         viewModelScope.launch {
             pisos.catalog.loadCached()
             loaded.value = true
             refresh(silent = true)
+        }
+        checkUpdate()
+    }
+
+    fun checkUpdate(manual: Boolean = false) = viewModelScope.launch {
+        Updater.check()
+            .onSuccess {
+                update.value = it
+                if (manual && it == null) message.value = "Tienes la última versión (${BuildConfig.VERSION_NAME})"
+            }
+            .onFailure { if (manual) message.value = "No se pudo comprobar: ${it.message}" }
+    }
+
+    fun dismissUpdate() {
+        update.value = null
+    }
+
+    fun startUpdate() {
+        val info = update.value ?: return
+        val ctx = getApplication<Application>()
+        if (!Updater.canInstall(ctx)) {
+            Updater.openInstallPermission(ctx)
+            message.value = "Activa «Permitir de esta fuente», vuelve y pulsa Actualizar otra vez"
+            return
+        }
+        if (updateProgress.value != null) return
+        viewModelScope.launch {
+            updateProgress.value = 0f
+            runCatching { Updater.download(ctx, info) { p -> updateProgress.value = p } }
+                .onSuccess { apk ->
+                    updateProgress.value = null
+                    Updater.install(ctx, apk)
+                }
+                .onFailure {
+                    updateProgress.value = null
+                    message.value = "No se pudo descargar la actualización: ${it.message}"
+                }
         }
     }
 

@@ -22,6 +22,7 @@ import com.garcy.pisossegovia.MainActivity
 import com.garcy.pisossegovia.PisosApp
 import com.garcy.pisossegovia.R
 import com.garcy.pisossegovia.data.Catalog
+import com.garcy.pisossegovia.data.Updater
 import com.garcy.pisossegovia.data.UserStore
 import com.garcy.pisossegovia.data.formatPrice
 import com.garcy.pisossegovia.data.groupHomes
@@ -33,6 +34,16 @@ data class SyncSummary(val newHomes: Int, val drops: Int, val removed: Int)
 object Sync {
     const val CH_NEW = "nuevos"
     const val CH_DROPS = "bajadas"
+    const val CH_UPDATE = "actualizaciones"
+
+    /** Avisa (una sola vez por versión) de que hay una versión nueva de la app. */
+    suspend fun checkAppUpdate(ctx: Context, store: UserStore) {
+        val info = Updater.check().getOrNull() ?: return
+        if (info.versionCode <= store.state.value.notifiedVersion) return
+        show(ctx, CH_UPDATE, 1003, "Nueva versión de Pisos Segovia (${info.versionName})",
+            listOf("Abre la app y pulsa «Actualizar» para instalarla"))
+        store.update { it.copy(notifiedVersion = info.versionCode) }
+    }
 
     /** Compara el catálogo con lo ya conocido; avisa (si notify) y actualiza el estado guardado. */
     suspend fun process(ctx: Context, cat: Catalog, store: UserStore, notify: Boolean): SyncSummary {
@@ -106,6 +117,10 @@ object Sync {
                 NotificationChannel(CH_DROPS, "Favoritos", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Bajadas de precio y anuncios retirados de tus favoritos" },
             )
+            nm.createNotificationChannel(
+                NotificationChannel(CH_UPDATE, "Actualizaciones de la app", NotificationManager.IMPORTANCE_LOW)
+                    .apply { description = "Aviso cuando hay una versión nueva de Pisos Segovia" },
+            )
         }
     }
 
@@ -146,6 +161,7 @@ object Sync {
 class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as PisosApp
+        runCatching { Sync.checkAppUpdate(applicationContext, app.store) }
         val r = app.catalog.refresh()
         if (r.isFailure) return Result.retry()
         val cat = app.catalog.catalog.value ?: return Result.success()

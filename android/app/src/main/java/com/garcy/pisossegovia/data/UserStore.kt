@@ -46,6 +46,7 @@ data class UserData(
     val notifyDrops: Boolean = true,
     val githubToken: String = "",
     val lastScanRequest: String = "",
+    val notifiedVersion: Int = 0,               // última versión de la app ya avisada por notificación
 )
 
 /** Datos del usuario en un JSON privado de la app (pocos KB). */
