@@ -4,15 +4,15 @@
   scanner/pisos/geo/drive.json  minutos en coche, sin tráfico, desde cada pueblo/barrio (OSRM)
 
 Uso: python tools/build_around.py [pois|drive]"""
-import json, os, sys, time
+import json, os, re, sys, time
 import requests
 
 GEO = os.path.join(os.path.dirname(__file__), "..", "scanner", "pisos", "geo")
 UA = {"User-Agent": "pisos-segovia/1.0 (+https://github.com/Garcy99/pisos-segovia)"}
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-            "https://overpass.private.coffee/api/interpreter"]
+OVERPASS = ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter",
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 BBOX = "40.60,-4.75,41.62,-3.15"
-KINDS = {"super": '["shop"~"^(supermarket|convenience)$"]', "colegio": '["amenity"="school"]',
+KINDS = {"super": '["shop"="supermarket"]', "colegio": '["amenity"="school"]',
          "salud": '["amenity"~"^(clinic|hospital|doctors)$"]', "farmacia": '["amenity"="pharmacy"]',
          "bus": '["highway"="bus_stop"]', "tren": '["railway"~"^(station|halt)$"]'}
 DEST = {"segovia": (40.9481, -4.1184), "madrid": (40.4340, -3.7190), "ave": (40.91014, -4.09476),
@@ -32,8 +32,13 @@ def overpass(q):
     return None
 
 
+# en OSM también van como "school" centros que no son un colegio
+NOT_SCHOOL = re.compile(r"adultos|m[úu]sica|idiomas|danza|conducir|autoescuela|\bartes?\b|guarder[íi]a|escuela infantil|C\.?E\.?A\.", re.I)
+
+
 def kind_of(t):
-    if t.get("shop") in ("supermarket", "convenience"): return "super"
+    if t.get("shop") == "supermarket": return "super"
+    if t.get("amenity") == "school" and NOT_SCHOOL.search(t.get("name", "")): return None
     if t.get("railway") in ("station", "halt"): return None if "yes" in (t.get("disused"), t.get("abandoned")) else "tren"
     if t.get("highway") == "bus_stop": return "bus"
     return {"school": "colegio", "clinic": "salud", "hospital": "salud", "doctors": "salud",
