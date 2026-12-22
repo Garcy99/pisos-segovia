@@ -19,7 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Tune
@@ -71,6 +75,7 @@ fun CatalogScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     val loaded by vm.loaded.collectAsStateWithLifecycle()
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+    var saveDialog by remember { mutableStateOf(false) }
     val f = user.filters
     var query by rememberSaveable { mutableStateOf(f.query) }
     val focus = LocalFocusManager.current
@@ -139,11 +144,48 @@ fun CatalogScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     }
                 }
             }
+            if (user.searches.isNotEmpty() || f.activeCount > 0) {
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items(user.searches, key = { it.id }) { s ->
+                            val on = s.filters.copy(query = "") == f.copy(query = "")
+                            FilterChip(
+                                selected = on,
+                                onClick = { vm.applySearch(if (on) s.copy(filters = com.garcy.pisossegovia.data.Filters()) else s) },
+                                label = { Text(s.name) },
+                                leadingIcon = { Icon(Icons.Outlined.BookmarkBorder, null, Modifier.size(16.dp)) },
+                                shape = RoundedCornerShape(50),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            )
+                        }
+                        if (f.activeCount > 0 && user.searches.none { it.filters.copy(query = "") == f.copy(query = "") }) {
+                            item {
+                                TextButton(onClick = { saveDialog = true }) {
+                                    Icon(Icons.Outlined.BookmarkAdd, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("Guardar búsqueda")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (f.bbox != null) {
+                        item { QuickChip("Zona del mapa ✕", true) { vm.setFilters(f.copy(bbox = null)) } }
+                    }
                     item {
                         QuickChip("Nuevos", f.maxDays == 3) {
                             vm.setFilters(f.copy(maxDays = if (f.maxDays == 3) null else 3))
@@ -151,6 +193,12 @@ fun CatalogScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     }
                     item {
                         QuickChip("Bajadas de precio", f.onlyDrops) { vm.setFilters(f.copy(onlyDrops = !f.onlyDrops)) }
+                    }
+                    item {
+                        QuickChip("Bajo la media", f.belowZone) { vm.setFilters(f.copy(belowZone = !f.belowZone)) }
+                    }
+                    item {
+                        QuickChip("Sin ver", f.hideSeen) { vm.setFilters(f.copy(hideSeen = !f.hideSeen)) }
                     }
                     item {
                         QuickChip(if (f.radiusKm != null) "A ${f.radiusKm} km" else "Radio", f.radiusKm != null) {
@@ -200,11 +248,32 @@ fun CatalogScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     home = h,
                     isFav = h.all.any { it.id in user.favorites },
                     isNew = vm.isNew(h),
+                    seen = h.all.any { it.id in user.seen },
                     onClick = { onOpen(h.id) },
                     onFav = { vm.toggleFav(h.main) },
                 )
             }
         }
+    }
+    if (saveDialog) {
+        var name by remember { mutableStateOf("") }
+        var notify by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { saveDialog = false },
+            title = { Text("Guardar búsqueda") },
+            text = {
+                Column {
+                    OutlinedTextField(name, { name = it }, label = { Text("Nombre") },
+                        placeholder = { Text("Chalet en La Granja hasta 300k") }, singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                        Text("Avisarme de pisos nuevos", Modifier.weight(1f))
+                        Switch(checked = notify, onCheckedChange = { notify = it })
+                    }
+                }
+            },
+            confirmButton = { Button(onClick = { vm.saveSearch(name, notify); saveDialog = false }) { Text("Guardar") } },
+            dismissButton = { TextButton(onClick = { saveDialog = false }) { Text("Cancelar") } },
+        )
     }
     if (showFilters) {
         FilterSheet(

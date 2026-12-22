@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +57,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.garcy.pisossegovia.ui.detail.DetailScreen
+import com.garcy.pisossegovia.ui.favorites.CompareScreen
 import com.garcy.pisossegovia.ui.favorites.FavoritesScreen
 import com.garcy.pisossegovia.ui.list.CatalogScreen
 import com.garcy.pisossegovia.ui.map.MapScreen
@@ -68,7 +70,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { PisosTheme { AppRoot(vm) } }
+        // pantalla inicial opcional (la usan las capturas automáticas del workflow)
+        val start = intent?.getStringExtra("screen")
+        setContent { PisosTheme { AppRoot(vm, start) } }
     }
 
     override fun onResume() {
@@ -87,7 +91,7 @@ private val tabs = listOf(
 )
 
 @Composable
-fun AppRoot(vm: MainViewModel) {
+fun AppRoot(vm: MainViewModel, start: String? = null) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -104,6 +108,18 @@ fun AppRoot(vm: MainViewModel) {
     }
 
     val open: (String) -> Unit = { id -> nav.navigate("ficha/${android.net.Uri.encode(id)}") }
+    val visibleHomes by vm.visible.collectAsStateWithLifecycle()
+    var startDone by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(start, visibleHomes.isNotEmpty()) {
+        if (start == null || startDone) return@LaunchedEffect
+        when (start) {
+            "mapa", "favoritos", "ajustes", "comparar" -> { nav.navigate(start); startDone = true }
+            "ficha" -> visibleHomes.firstOrNull { it.main.price != null && it.main.photos.isNotEmpty() }?.let {
+                open(it.id); startDone = true
+            }
+            else -> startDone = true
+        }
+    }
 
     val update by vm.update.collectAsStateWithLifecycle()
     val progress by vm.updateProgress.collectAsStateWithLifecycle()
@@ -135,7 +151,7 @@ fun AppRoot(vm: MainViewModel) {
         snackbarHost = { SnackbarHost(snack) },
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            if (route == null || !route.startsWith("ficha")) {
+            if (route == null || !(route.startsWith("ficha") || route == "comparar")) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     tabs.forEach { t ->
                         val selected = route == t.route
@@ -173,11 +189,13 @@ fun AppRoot(vm: MainViewModel) {
             NavHost(nav, startDestination = "lista") {
                 composable("lista") { CatalogScreen(vm, open) }
                 composable("mapa") { MapScreen(vm, open) }
-                composable("favoritos") { FavoritesScreen(vm, open) }
+                composable("favoritos") { FavoritesScreen(vm, open) { nav.navigate("comparar") } }
+                composable("comparar") { CompareScreen(vm, open) { nav.popBackStack() } }
                 composable("ajustes") { SettingsScreen(vm) }
                 composable("ficha/{id}") { e ->
                     val id = e.arguments?.getString("id") ?: return@composable
-                    DetailScreen(vm, android.net.Uri.decode(id)) { nav.popBackStack() }
+                    DetailScreen(vm, android.net.Uri.decode(id), onBack = { nav.popBackStack() },
+                        onCompare = { nav.navigate("comparar") })
                 }
             }
         }

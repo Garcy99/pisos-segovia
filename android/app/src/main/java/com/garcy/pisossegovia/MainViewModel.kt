@@ -9,6 +9,9 @@ import com.garcy.pisossegovia.data.Filters
 import com.garcy.pisossegovia.data.Home
 import com.garcy.pisossegovia.data.Listing
 import com.garcy.pisossegovia.data.Sort
+import com.garcy.pisossegovia.data.CalcPrefs
+import com.garcy.pisossegovia.data.SavedSearch
+import com.garcy.pisossegovia.data.ZoneIndex
 import com.garcy.pisossegovia.data.UpdateInfo
 import com.garcy.pisossegovia.data.Updater
 import com.garcy.pisossegovia.data.UserData
@@ -35,13 +38,76 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Todos los inmuebles activos, con duplicados unidos. */
     val homes: StateFlow<List<Home>> = catalog
-        .map { c -> c?.let { groupHomes(it.listings.filter { l -> l.active }) } ?: emptyList() }
+        .map { c ->
+            val hs = c?.let { groupHomes(it.listings.filter { l -> l.active }) } ?: emptyList()
+            ZoneIndex.rebuild(hs)  // precios medios por zona para comparar
+            hs
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Lo que se ve en la lista: filtros + orden del usuario. */
     val visible: StateFlow<List<Home>> = combine(homes, user) { hs, u ->
-        hs.filter { it.id !in u.hidden && it.matches(u.filters) }.sortHomes(u.sort)
+        hs.filter { it.id !in u.hidden && it.matches(u.filters, u.seen) }.sortHomes(u.sort)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // ---------------------------------------------------------------- búsquedas guardadas
+    fun saveSearch(name: String, notify: Boolean) = viewModelScope.launch {
+        pisos.store.update { u ->
+            val s = SavedSearch(System.currentTimeMillis().toString(36), name.trim().ifBlank { "Mi búsqueda" },
+                u.filters, notify)
+            u.copy(searches = u.searches + s)
+        }
+        message.value = "Búsqueda guardada"
+    }
+    fun applySearch(s: SavedSearch) = setFilters(s.filters)
+    fun deleteSearch(id: String) = viewModelScope.launch {
+        pisos.store.update { u -> u.copy(searches = u.searches.filterNot { it.id == id }) }
+    }
+    fun toggleSearchNotify(id: String) = viewModelScope.launch {
+        pisos.store.update { u -> u.copy(searches = u.searches.map { if (it.id == id) it.copy(notify = !it.notify) else it }) }
+    }
+
+    // ---------------------------------------------------------------- vistos, comparador, calculadora
+    fun markSeen(id: String) = viewModelScope.launch {
+        if (id !in user.value.seen) pisos.store.update { it.copy(seen = it.seen + id) }
+    }
+    fun toggleCompare(id: String) = viewModelScope.launch {
+        pisos.store.update { u ->
+            when {
+                id in u.compare -> u.copy(compare = u.compare - id)
+                u.compare.size >= 3 -> { message.value = "Puedes comparar hasta 3 viviendas"; u }
+                else -> u.copy(compare = u.compare + id)
+            }
+        }
+    }
+    fun clearCompare() = viewModelScope.launch { pisos.store.update { it.copy(compare = emptyList()) } }
+    fun setCalc(c: CalcPrefs) = viewModelScope.launch { pisos.store.update { it.copy(calc = c) } }
+
+    // ---------------------------------------------------------------- copia de seguridad
+    fun exportBackup(uri: android.net.Uri) = viewModelScope.launch {
+        runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use {
+                    it.write(pisos.store.exportJson().toByteArray())
+                } ?: error("no se pudo abrir el archivo")
+            }
+        }.onSuccess { message.value = "Copia guardada (${user.value.favorites.size} favoritos)" }
+            .onFailure { message.value = "No se pudo guardar la copia: ${it.message}" }
+    }
+    fun importBackup(uri: android.net.Uri) = viewModelScope.launch {
+        val text = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+            }
+        }.getOrNull()
+        if (text == null) {
+            message.value = "No se pudo leer el archivo"
+            return@launch
+        }
+        pisos.store.importJson(text)
+            .onSuccess { n -> message.value = "Copia restaurada: $n favoritos" }
+            .onFailure { message.value = "El archivo no es una copia válida de Pisos Segovia" }
+    }
 
     /** Versión nueva disponible (null = al día) y progreso de su descarga (null = no se descarga). */
     val update = MutableStateFlow<UpdateInfo?>(null)

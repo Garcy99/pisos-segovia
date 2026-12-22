@@ -47,6 +47,26 @@ data class UserData(
     val githubToken: String = "",
     val lastScanRequest: String = "",
     val notifiedVersion: Int = 0,               // última versión de la app ya avisada por notificación
+    val searches: List<SavedSearch> = emptyList(),
+    val seen: Set<String> = emptySet(),          // anuncios ya abiertos
+    val notifiedAlerts: String = "",             // huella de los avisos de fuentes ya notificados
+    val compare: List<String> = emptyList(),     // anuncios marcados para comparar (máx. 3)
+    val calc: CalcPrefs = CalcPrefs(),
+)
+
+/** Búsqueda guardada: unos filtros con nombre y, si se quiere, sus propios avisos. */
+@Serializable
+data class SavedSearch(val id: String, val name: String, val filters: Filters, val notify: Boolean = true)
+
+/** Valores por defecto de la calculadora de compra. */
+@Serializable
+data class CalcPrefs(
+    val downPct: Int = 20,          // entrada (% del precio)
+    val rate: Double = 2.9,         // interés anual (%)
+    val years: Int = 30,
+    val taxPct: Double = 8.0,       // impuesto de la compraventa (ITP en segunda mano)
+    val newTaxPct: Double = 11.5,   // obra nueva: IVA + AJD aproximados
+    val feesPct: Double = 1.5,      // notaría, registro, gestoría, tasación
 )
 
 /** Datos del usuario en un JSON privado de la app (pocos KB). */
@@ -71,6 +91,25 @@ class UserStore(context: Context) {
                 tmp.renameTo(file)
             }
         }
+    }
+
+    /** Copia de seguridad: favoritos, notas, búsquedas, filtros y ocultos (sin el token de GitHub). */
+    fun exportJson(): String = json.encodeToString(UserData.serializer(), _state.value.copy(githubToken = ""))
+
+    /** Restaura una copia: suma favoritos/búsquedas a los actuales y conserva el token y los avisos ya vistos. */
+    suspend fun importJson(text: String): Result<Int> = runCatching {
+        val other = json.decodeFromString(UserData.serializer(), text)
+        update { u ->
+            u.copy(
+                favorites = u.favorites + other.favorites,
+                searches = (u.searches + other.searches).distinctBy { it.id },
+                hidden = u.hidden + other.hidden,
+                seen = u.seen + other.seen,
+                filters = other.filters,
+                calc = other.calc,
+            )
+        }
+        other.favorites.size
     }
 
     suspend fun toggleFavorite(l: Listing) = update { u ->

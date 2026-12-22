@@ -38,6 +38,7 @@ import coil.compose.SubcomposeAsyncImage
 import com.garcy.pisossegovia.data.Home
 import com.garcy.pisossegovia.data.Listing
 import com.garcy.pisossegovia.data.formatPrice
+import com.garcy.pisossegovia.data.ZoneIndex
 import com.garcy.pisossegovia.ui.theme.Coral
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -121,6 +122,7 @@ fun HomeCard(
     onClick: () -> Unit,
     onFav: () -> Unit,
     modifier: Modifier = Modifier,
+    seen: Boolean = false,
 ) {
     val l = home.main
     Column(
@@ -139,6 +141,7 @@ fun HomeCard(
             Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (isNew) Pill("Nuevo", Color.White, Coral)
                 if (!l.active) Pill("Retirado", Color.White, MaterialTheme.colorScheme.error)
+                if (seen && !isNew) Pill("Visto", Color.White.copy(alpha = 0.9f), Color(0xFF5F5E5A))
             }
             FavButton(isFav, onFav, Modifier.align(Alignment.TopEnd).padding(8.dp))
             if (home.photos.size > 1) {
@@ -162,10 +165,16 @@ fun HomeCard(
             Text(formatPrice(l.price), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.width(8.dp))
             PriceChange(l)
+            Spacer(Modifier.width(6.dp))
+            ZoneBadge(l)
             Spacer(Modifier.weight(1f))
             l.pricePerM2?.let {
                 Text("$it €/m²", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        if (l.priceDoubt != null) {
+            Text("Precio sin confirmar: revísalo en el anuncio", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error)
         }
         Text(
             "${l.typeLabel} en ${l.locationLabel}",
@@ -188,4 +197,19 @@ fun HomeCard(
             fontWeight = FontWeight.Normal,
         )
     }
+}
+
+
+/** "12 % bajo media" / "8 % sobre media" respecto al €/m² mediano de su zona. */
+@Composable
+fun ZoneBadge(l: Listing, modifier: Modifier = Modifier) {
+    val d = ZoneIndex.diffPct(l) ?: return
+    if (kotlin.math.abs(d) < 5) return
+    val cheap = d < 0
+    Pill(
+        if (cheap) "${-d} % bajo media" else "$d % sobre media",
+        if (cheap) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        if (cheap) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier,
+    )
 }

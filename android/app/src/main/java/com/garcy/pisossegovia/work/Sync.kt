@@ -23,6 +23,7 @@ import com.garcy.pisossegovia.PisosApp
 import com.garcy.pisossegovia.R
 import com.garcy.pisossegovia.data.Catalog
 import com.garcy.pisossegovia.data.Updater
+import com.garcy.pisossegovia.data.ZoneIndex
 import com.garcy.pisossegovia.data.UserStore
 import com.garcy.pisossegovia.data.formatPrice
 import com.garcy.pisossegovia.data.groupHomes
@@ -55,7 +56,13 @@ object Sync {
             return SyncSummary(0, 0, 0)
         }
         val homes = groupHomes(active)
-        val newHomes = homes.filter { h -> h.all.none { it.id in user.knownIds } && h.matches(user.filters) }
+        ZoneIndex.rebuild(homes)
+        // Avisos: con búsquedas guardadas (con aviso activado) se usan esas; si no, los filtros actuales
+        val watched = user.searches.filter { it.notify }
+        val fresh = homes.filter { h -> h.all.none { it.id in user.knownIds } }
+        val newHomes = if (watched.isEmpty()) fresh.filter { it.matches(user.filters) }
+        else fresh.filter { h -> watched.any { h.matches(it.filters) } }
+        val searchNames = watched.filter { s -> newHomes.any { it.matches(s.filters) } }.map { it.name }
         val byId = cat.listings.associateBy { it.id }
         val drops = mutableListOf<Triple<String, Int, Int>>()   // título, antes, ahora
         val removed = mutableListOf<String>()
@@ -85,10 +92,18 @@ object Sync {
                 val lines = newHomes.take(5).map { "${formatPrice(it.minPrice)} · ${it.main.title}" }
                 show(
                     ctx, CH_NEW, 1001,
-                    if (newHomes.size == 1) "1 vivienda nueva" else "${newHomes.size} viviendas nuevas",
+                    (if (newHomes.size == 1) "1 vivienda nueva" else "${newHomes.size} viviendas nuevas") +
+                        if (searchNames.isNotEmpty()) " · ${searchNames.joinToString(", ")}" else "",
                     lines,
                 )
             }
+            // Una web ha dejado de leerse o ha cambiado: avisar una vez por cada situación nueva
+            val fp = cat.alerts.joinToString("|") { "${it.source}:${it.level}" }
+            if (fp.isNotEmpty() && fp != user.notifiedAlerts) {
+                show(ctx, CH_UPDATE, 1004, "Revisa las fuentes del catálogo",
+                    cat.alerts.map { "${it.name}: ${it.msg}" })
+            }
+            if (fp != user.notifiedAlerts) store.update { it.copy(notifiedAlerts = fp) }
             if (user.notifyDrops && (drops.isNotEmpty() || removed.isNotEmpty())) {
                 val lines = drops.map { (t, a, b) -> "↓ ${formatPrice(a)} → ${formatPrice(b)} · $t" } +
                     removed.map { "Retirado · $it" }

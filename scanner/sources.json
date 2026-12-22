@@ -27,5 +27,7 @@
    "area_rx": "\\b[A-Z]{2,3}\\.\\d{2,6}\\s+(\\d{2,4})\\b"},
   {"id": "alrealty", "name": "Alrealty", "web": "https://alrealty.es", "kind": "crawl",
    "start": ["https://alrealty.es/venta"],
-   "detail": "alrealty\\.es/inmueble/([^/?#]+)$", "photos": "dir"}
+   "detail": "alrealty\\.es/inmueble/([^/?#]+)$", "photos": "dir"},
+  {"id": "triangulo", "name": "Triángulo Inmobiliaria", "web": "https://www.trianguloinmobiliaria.com", "kind": "witei",
+   "base": "https://www.trianguloinmobiliaria.com"}
 ]

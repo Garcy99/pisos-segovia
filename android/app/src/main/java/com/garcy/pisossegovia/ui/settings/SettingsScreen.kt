@@ -2,6 +2,8 @@ package com.garcy.pisossegovia.ui.settings
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +52,12 @@ fun SettingsScreen(vm: MainViewModel) {
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var token by remember { mutableStateOf(user.githubToken) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { vm.exportBackup(it) }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { vm.importBackup(it) }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -74,6 +82,29 @@ fun SettingsScreen(vm: MainViewModel) {
         )
         Spacer(Modifier.height(10.dp))
         Button(onClick = { vm.refresh() }, enabled = !refreshing) { Text(if (refreshing) "Actualizando…" else "Descargar ahora") }
+
+        val alerts = catalog?.alerts.orEmpty()
+        if (alerts.isNotEmpty()) {
+            Section("Avisos del escáner")
+            alerts.forEach { a ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(20.dp),
+                        tint = if (a.level == "error") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary)
+                    Spacer(Modifier.width(10.dp))
+                    Text("${a.name}: ${a.msg}", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Text("Los anuncios de una web que falla se conservan hasta que vuelva a leerse.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        catalog?.audit?.let { au ->
+            Section("Control de precios")
+            Text(
+                if (au.doubtful.isEmpty()) "Hoy se han revisado ${au.checked} fichas al azar y todos los precios coinciden con la web original."
+                else "Hoy se han revisado ${au.checked} fichas al azar: ${au.doubtful.size} con el precio sin confirmar (se marcan en su ficha).",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
 
         Section("Fuentes")
         catalog?.sources?.sortedByDescending { it.count }?.forEach { s ->
@@ -119,6 +150,32 @@ fun SettingsScreen(vm: MainViewModel) {
             OutlinedButton(onClick = { vm.setToken(token) }) { Text("Guardar token") }
             Spacer(Modifier.width(10.dp))
             Button(onClick = { vm.setToken(token); vm.triggerScan() }, enabled = token.isNotBlank()) { Text("Escanear ahora") }
+        }
+
+        Section("Búsquedas guardadas")
+        if (user.searches.isEmpty()) {
+            Text("Pon filtros en la lista y pulsa «Guardar búsqueda». Cada búsqueda puede tener sus propios avisos.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        user.searches.forEach { sch ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(sch.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(if (sch.notify) "Con avisos" else "Sin avisos", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = sch.notify, onCheckedChange = { vm.toggleSearchNotify(sch.id) })
+                TextButton(onClick = { vm.deleteSearch(sch.id) }) { Text("Borrar") }
+            }
+        }
+
+        Section("Copia de seguridad")
+        Text("Guarda tus favoritos, notas, visitas y búsquedas en un archivo (por ejemplo en Google Drive) para no perderlos si cambias de móvil.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.padding(top = 8.dp)) {
+            OutlinedButton(onClick = { exporter.launch("pisos-segovia-copia-${java.time.LocalDate.now()}.json") }) { Text("Exportar") }
+            Spacer(Modifier.width(10.dp))
+            OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text("Importar") }
         }
 
         Section("Ocultos")

@@ -28,7 +28,7 @@ def merge(prev: dict | None, fresh: list[dict], ok_sources: set[str], today: str
             # conservar datos que hoy no han llegado (p. ej. el email trae menos datos que la ficha)
             # (en inmobiliarias la ficha manda: el precio nunca se hereda; "a consultar" es un dato válido)
             for k, v in p.items():
-                if k == "price" and f.get("srcKind") == "agencia":
+                if (k == "price" and f.get("srcKind") == "agencia") or k == "priceDoubt":
                     continue
                 if f.get(k) in (None, [], "") and v not in (None, [], ""):
                     f[k] = v

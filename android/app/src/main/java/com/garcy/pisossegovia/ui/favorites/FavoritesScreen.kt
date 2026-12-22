@@ -44,7 +44,7 @@ import com.garcy.pisossegovia.ui.common.factsLine
 import com.garcy.pisossegovia.ui.list.EmptyState
 
 @Composable
-fun FavoritesScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
+fun FavoritesScreen(vm: MainViewModel, onOpen: (String) -> Unit, onCompare: () -> Unit = {}) {
     val user by vm.user.collectAsStateWithLifecycle()
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     var status by rememberSaveable { mutableStateOf<VisitStatus?>(null) }
@@ -57,8 +57,13 @@ fun FavoritesScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
         item {
             Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
                 Text("Favoritos", style = MaterialTheme.typography.headlineMedium)
-                Text("${user.favorites.size} guardados", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${user.favorites.size} guardados", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    if (user.compare.isNotEmpty()) {
+                        androidx.compose.material3.OutlinedButton(onClick = onCompare) { Text("Comparar (${user.compare.size})") }
+                    }
+                }
             }
         }
         item {

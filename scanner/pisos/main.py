@@ -83,15 +83,31 @@ def scan_agency(src: dict, prev_by_id: dict, cache: dict, today: str, limit: int
     stat = {"id": src["id"], "name": src["name"], "kind": "agencia", "web": src.get("web"), "ok": False,
             "count": 0, "error": None}
     t0 = time.time()
-    try:
-        cands: list[Candidate] = ADAPTERS[src["kind"]](net, src)
-    except Exception as e:
-        stat["error"] = f"{type(e).__name__}: {str(e)[:150]}"
+    cands: list[Candidate] = []
+    for attempt in range(2):  # un fallo puntual de la web no debe dejar la fuente sin leer ese día
+        try:
+            cands = ADAPTERS[src["kind"]](net, src)
+            stat["error"] = None
+            break
+        except Exception as e:
+            stat["error"] = f"{type(e).__name__}: {str(e)[:150]}"
+            if attempt == 0:
+                time.sleep(30)
+    if stat["error"]:
         return [], stat
     out, fetched, failed, skipped, outside = [], 0, 0, 0, 0
     redirected: list[dict | None] = []
     for c in cands:
         lid = f"{src['id']}:{c.key}"
+        if c.data is not None:  # la API ya trae el anuncio completo
+            l = _from_api(src, c, lid)
+            if l == "fuera":
+                outside += 1
+            elif l is None:
+                skipped += 1
+            else:
+                out.append(l)
+            continue
         t = classify_type(c.type_hint, c.title)
         if t == "excluido" or is_rental(c.type_hint, c.title):
             skipped += 1
@@ -202,6 +218,36 @@ def title_names(t: str | None) -> list[str]:
     return [p for p in parts if 2 < len(p) < 50 and not re.fullmatch(r"venta|segovia provincia", p, re.I)]
 
 
+def _from_api(src: dict, c: Candidate, lid: str):
+    """Anuncio que llega ya estructurado (API JSON). Devuelve el anuncio, None si no es vivienda en
+    venta o "fuera" si está fuera de la provincia."""
+    from .extract import condition as _cond, features as _feats
+    d = c.data
+    title = d.get("title") or ""
+    typ = classify_type(title) or d.get("type")
+    if typ in (None, "excluido") and d.get("excluded"):
+        return None
+    if typ == "excluido" or is_rental(title):
+        return None
+    desc = d.get("desc") or ""
+    loc = locate(title_names(title) + c.names, [title, desc])
+    if loc is None and GAZ.other_province(title, desc):
+        return "fuera"
+    feats = _feats(desc)
+    if d.get("garage") and "garaje" not in feats:
+        feats.append("garaje")
+    if d.get("storage") and "trastero" not in feats:
+        feats.append("trastero")
+    t = title if title and not title.isupper() else f"{TYPE_NAMES.get(typ, 'Vivienda')} en {loc['place'] if loc else 'Segovia'}"
+    l = {"id": lid, "src": src["id"], "srcName": src["name"], "srcKind": "agencia", "url": c.url,
+         "title": t[:120], "type": typ, "price": d.get("price"), "rooms": d.get("rooms"), "baths": d.get("baths"),
+         "area": d.get("area"), "areaUseful": d.get("areaUseful"), "plot": None,
+         "floor": (str(d["floor"]).lower() if d.get("floor") else None), "features": feats,
+         "condition": _cond(title, desc), "photos": d.get("photos") or [], "desc": _clean_desc(desc)}
+    l.update(loc or {"place": None, "municipio": None, "lat": None, "lon": None, "geo": None, "km": None})
+    return l
+
+
 def _from_card(src: dict, c: Candidate, lid: str) -> dict:
     cd = c.card
     typ = classify_type(c.type_hint, cd.get("title"))
@@ -279,6 +325,8 @@ def main(argv=None):
     ap.add_argument("--no-email", action="store_true")
     ap.add_argument("--limit", type=int, help="máximo de fichas a descargar por fuente (pruebas)")
     ap.add_argument("--today", default=dt.date.today().isoformat())
+    ap.add_argument("--no-geocode", action="store_true", help="no buscar calles en Nominatim")
+    ap.add_argument("--no-audit", action="store_true", help="no auditar la muestra diaria de precios")
     a = ap.parse_args(argv)
     os.makedirs(a.data, exist_ok=True)
     GAZ = Gazetteer()
@@ -328,6 +376,15 @@ def main(argv=None):
         fresh += [dict(l) for l in prev.get("listings", []) if l["src"] not in {s["id"] for s in sources}
                   and l.get("srcKind") == "agencia" and l.get("active", True)]
     listings = merge(prev, fresh, ok_sources, a.today)
+
+    # ubicación por calle (Nominatim, con caché), antes de buscar duplicados porque usan la distancia
+    if not a.no_geocode:
+        from .geocode import Geocoder
+        gc = Geocoder(GAZ, cache, a.today)
+        refined = sum(gc.refine(l) for l in listings if l.get("active", True))
+        print(f"[geocodificación] con calle={sum(1 for l in listings if l.get('geo') == 'calle')} "
+              f"nuevas_hoy={refined} consultas={gc.new}", flush=True)
+
     group_duplicates(listings)
     listings.sort(key=lambda l: (l.get("firstSeen", ""), l.get("price") or 0), reverse=True)
     # fuentes que no han corrido hoy: conservar su último estado
@@ -335,8 +392,20 @@ def main(argv=None):
     for s in prev.get("sources", []):
         if s["id"] not in seen_ids:
             stats.append(s)
+
+    from .quality import audit, health
+    history, alerts = health(stats, prev, a.today)
+    for al in alerts:
+        print(f"[aviso] {al['name']}: {al['msg']}", flush=True)
+    audit_info = prev.get("audit")
+    if not a.no_audit:
+        audit_info = audit(listings, a.today)
+        print(f"[auditoría] revisadas={audit_info['checked']} dudosas={len(audit_info['doubtful'])}", flush=True)
+        for d in audit_info["doubtful"]:
+            print(f"   dudosa {d['id']}: {d['msg']}", flush=True)
     catalog = {"version": 1, "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-               "today": a.today, "sources": stats, "listings": listings}
+               "today": a.today, "sources": stats, "alerts": alerts, "sourceHistory": history,
+               "audit": audit_info, "listings": listings}
     with open(cat_path, "w", encoding="utf-8") as f:
         json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
     # caché: olvidar entradas viejas

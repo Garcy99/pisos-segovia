@@ -169,6 +169,24 @@ fun FilterSheet(
                 Text("Solo con bajada de precio", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = f.onlyDrops, onCheckedChange = { f = f.copy(onlyDrops = it) })
             }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Más baratos que la media de su zona", style = MaterialTheme.typography.bodyLarge)
+                    Text("Precio por m² por debajo de la mediana de pisos o casas de esa zona",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = f.belowZone, onCheckedChange = { f = f.copy(belowZone = it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Text("Ocultar los que ya he visto", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(checked = f.hideSeen, onCheckedChange = { f = f.copy(hideSeen = it) })
+            }
+            if (f.bbox != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Text("Limitado a la zona elegida en el mapa", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    OutlinedButton(onClick = { f = f.copy(bbox = null) }) { Text("Quitar") }
+                }
+            }
 
             if (sources.isNotEmpty()) {
                 Section("Fuentes")

@@ -14,8 +14,21 @@ data class Catalog(
     val generated: String = "",
     val today: String = "",
     val sources: List<Source> = emptyList(),
+    val alerts: List<SourceAlert> = emptyList(),
+    val audit: Audit? = null,
     val listings: List<Listing> = emptyList(),
 )
+
+/** Aviso del control de calidad: una web falla o ha cambiado. */
+@Serializable
+data class SourceAlert(val source: String, val name: String, val level: String = "aviso", val msg: String)
+
+@Serializable
+data class AuditItem(val id: String, val src: String = "", val msg: String = "")
+
+/** Auditoría diaria de una muestra de precios contra las fichas originales. */
+@Serializable
+data class Audit(val date: String = "", val checked: Int = 0, val doubtful: List<AuditItem> = emptyList())
 
 @Serializable
 data class Source(
@@ -60,6 +73,8 @@ data class Listing(
     val active: Boolean = true,
     val removedAt: String? = null,
     val group: String? = null,
+    val street: String? = null,       // calle, si se ha podido situar el anuncio en ella
+    val priceDoubt: String? = null,   // la auditoría no ha podido confirmar el precio
 ) {
     val pricePerM2: Int? get() = if (price != null && area != null && area > 0) price / area else null
 

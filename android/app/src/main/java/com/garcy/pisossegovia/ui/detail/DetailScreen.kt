@@ -82,7 +82,8 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
+fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit, onCompare: () -> Unit = {}) {
+    androidx.compose.runtime.LaunchedEffect(id) { vm.markSeen(id) }
     val user by vm.user.collectAsStateWithLifecycle()
     vm.catalog.collectAsStateWithLifecycle().value  // recomponer cuando llegue un catálogo nuevo
     val home: Home = vm.home(id) ?: run {
@@ -146,8 +147,16 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                     Spacer(Modifier.width(10.dp))
                     PriceChange(l)
                 }
-                l.pricePerM2?.let {
-                    Text("$it €/m²", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    l.pricePerM2?.let {
+                        Text("$it €/m²", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    com.garcy.pisossegovia.ui.common.ZoneBadge(l)
+                }
+                if (l.priceDoubt != null) {
+                    Text("Precio sin confirmar (${l.priceDoubt}). Compruébalo en el anuncio original.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(l.title, style = MaterialTheme.typography.titleMedium)
@@ -155,7 +164,8 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                     Icon(Icons.Outlined.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        l.locationLabel + (l.km?.let { if (it >= 1) " · a ${it.roundToInt()} km de Segovia" else "" } ?: ""),
+                        (l.street?.let { "${it.replaceFirstChar { c -> c.uppercase() }}, " } ?: "") +
+                            l.locationLabel + (l.km?.let { if (it >= 1) " · a ${it.roundToInt()} km de Segovia" else "" } ?: ""),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -196,11 +206,17 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                         }
                     }
                 }
-                Text(
-                    "Visto por primera vez el ${home.firstSeen}" + if (l.lastSeen.isNotEmpty() && l.srcKind == "portal") " · última alerta ${l.lastSeen}" else "",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
+                MarketTime(home)
+
+                // ---------- frente a la zona y calculadora
+                if (l.pricePerM2 != null && com.garcy.pisossegovia.data.ZoneIndex.refFor(l) != null) {
+                    Divider()
+                    ZoneSection(l)
+                }
+                if (l.price != null) {
+                    Divider()
+                    Calculator(l, user.calc) { vm.setCalc(it) }
+                }
 
                 // ---------- descripción
                 val desc = home.all.mapNotNull { it.desc }.maxByOrNull { it.length }
@@ -251,16 +267,8 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                             )
                         }
                     }
-                    var visit by remember(fav.id) { mutableStateOf(fav.visitDate) }
                     var note by remember(fav.id) { mutableStateOf(fav.note) }
-                    OutlinedTextField(
-                        value = visit,
-                        onValueChange = { visit = it; vm.editFav(fav.id) { f -> f.copy(visitDate = it) } },
-                        label = { Text("Visita (día y hora)") },
-                        placeholder = { Text("Sábado 10:30") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
+                    VisitPicker(fav, l) { v -> vm.editFav(fav.id) { f -> f.copy(visitDate = v, status = if (v.isNotBlank() && f.status == VisitStatus.INTERESA) VisitStatus.VISITA else f.status) } }
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it; vm.editFav(fav.id) { f -> f.copy(note = it) } },
@@ -272,6 +280,13 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit) {
                 }
 
                 Spacer(Modifier.height(18.dp))
+                val inCompare = home.id in user.compare
+                OutlinedButton(onClick = { vm.toggleCompare(home.id) }) {
+                    Text(if (inCompare) "Quitar del comparador (${user.compare.size}/3)" else "Añadir al comparador (${user.compare.size}/3)")
+                }
+                if (user.compare.size >= 2) {
+                    TextButton(onClick = onCompare) { Text("Ver comparación") }
+                }
                 TextButton(onClick = { vm.hide(home.id); onBack() }) {
                     Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))

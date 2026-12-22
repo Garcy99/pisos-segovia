@@ -30,13 +30,16 @@ data class Filters(
     val onlyDrops: Boolean = false,     // solo con bajada de precio
     val excludeGroundFloor: Boolean = false,
     val sources: Set<String> = emptySet(),  // vacío = todas
+    val bbox: List<Double>? = null,     // zona del mapa: [sur, oeste, norte, este]
+    val hideSeen: Boolean = false,      // ocultar los ya abiertos
+    val belowZone: Boolean = false,     // solo por debajo del precio medio de su zona
 ) {
     val activeCount: Int
         get() = listOf(
             priceMin != null || priceMax != null, areaMin != null || areaMax != null, pricePerM2Max != null,
             roomsMin > 0, bathsMin > 0, types.isNotEmpty(), conditions.isNotEmpty(), features.isNotEmpty(),
             radiusKm != null, municipios.isNotEmpty(), maxDays != null, onlyDrops, excludeGroundFloor,
-            sources.isNotEmpty(),
+            sources.isNotEmpty(), bbox != null, hideSeen, belowZone,
         ).count { it }
 }
 
@@ -48,6 +51,8 @@ enum class Sort(val label: String) {
     AREA("Más metros"),
     DISTANCE("Más cerca de Segovia"),
     DROPS("Mayor bajada de precio"),
+    ZONE("Más barato para su zona"),
+    OLDEST("Más tiempo anunciados"),
 }
 
 fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -95,11 +100,20 @@ fun Listing.matches(f: Filters, today: LocalDate = LocalDate.now()): Boolean {
     if (f.onlyDrops && (priceChange ?: 0) >= 0) return false
     if (f.excludeGroundFloor && floor != null && Regex("baj|semis|s[oó]tano|entres", RegexOption.IGNORE_CASE).containsMatchIn(floor)) return false
     if (f.sources.isNotEmpty() && src !in f.sources) return false
+    if (f.bbox != null && f.bbox.size == 4) {
+        val la = lat ?: return false
+        val lo = lon ?: return false
+        if (la < f.bbox[0] || la > f.bbox[2] || lo < f.bbox[1] || lo > f.bbox[3]) return false
+    }
+    if (f.belowZone && (ZoneIndex.diffPct(this) ?: 0) >= 0) return false
     return true
 }
 
 /** Un inmueble (con sus duplicados) cumple si cualquiera de sus anuncios cumple. */
-fun Home.matches(f: Filters): Boolean = all.any { it.matches(f) }
+fun Home.matches(f: Filters, seen: Set<String> = emptySet()): Boolean {
+    if (f.hideSeen && all.any { it.id in seen }) return false
+    return all.any { it.matches(f) }
+}
 
 fun List<Home>.sortHomes(sort: Sort): List<Home> = when (sort) {
     Sort.RECENT -> sortedWith(compareByDescending<Home> { it.firstSeen }.thenByDescending { it.main.price ?: 0 })
@@ -109,4 +123,6 @@ fun List<Home>.sortHomes(sort: Sort): List<Home> = when (sort) {
     Sort.AREA -> sortedByDescending { it.main.area ?: 0 }
     Sort.DISTANCE -> sortedBy { it.main.kmFromSegovia() ?: 999.0 }
     Sort.DROPS -> sortedBy { it.main.priceChange ?: 0 }
+    Sort.ZONE -> sortedBy { ZoneIndex.diffPct(it.main) ?: 999 }
+    Sort.OLDEST -> sortedBy { it.firstSeen }
 }

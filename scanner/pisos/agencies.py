@@ -26,6 +26,7 @@ class Candidate:
     names: list[str] = field(default_factory=list)  # pistas de ubicación (zona, municipio)
     type_hint: str | None = None   # texto con el tipo (segmento de URL...)
     card: dict | None = None       # datos de la tarjeta, por si la ficha no se puede abrir
+    data: dict | None = None       # anuncio completo ya leído de una API (no hace falta abrir la ficha)
 
 
 def _price(text: str | None) -> int | None:
@@ -234,4 +235,46 @@ def crawl(net: Net, src: dict) -> list[Candidate]:
     return list(out.values())
 
 
-ADAPTERS = {"inmovirtual": inmovirtual, "inmovirtual_iframe": inmovirtual_iframe, "sitemap": sitemap, "crawl": crawl}
+# ---------------------------------------------------------------- Witei (API JSON)
+
+WITEI_KINDS = {"piso": "piso", "ático": "atico", "atico": "atico", "dúplex": "duplex", "duplex": "duplex",
+               "estudio": "estudio", "apartamento": "estudio", "casa / chalet": "casa", "chalet": "chalet",
+               "adosado": "adosado", "pareado": "adosado", "casa": "casa", "casa rústica": "casa"}
+
+
+def witei(net: Net, src: dict) -> list[Candidate]:
+    """CRM Witei: /api/v1/houses/find/?selling=true devuelve los anuncios en JSON."""
+    base = src["base"].rstrip("/")
+    out: list[Candidate] = []
+    url = f"{base}/api/v1/houses/find/?selling=true&page_size=50&page=1"
+    for _ in range(40):
+        r = net.get(url, headers={"Accept": "application/json"})
+        if r is None or r.status_code != 200:
+            if not out:
+                raise RuntimeError(f"API no disponible (HTTP {r.status_code if r is not None else 'sin respuesta'})")
+            break
+        d = r.json()
+        for h in d.get("results", []):
+            if h.get("status") not in (None, "available") or not h.get("readonly_url"):
+                continue
+            kind = (h.get("kind") or "").lower()
+            typ = WITEI_KINDS.get(kind)
+            title = (h.get("title") or "").strip()
+            price = h.get("selling_cost") if h.get("show_cost", True) else None
+            out.append(Candidate(
+                url=h["readonly_url"], key=str(h["id"]), title=title, price=price or None,
+                type_hint=kind,
+                data={"type": typ, "excluded": typ is None, "title": title, "price": price or None,
+                      "rooms": h.get("bedrooms") or None, "baths": h.get("bathrooms") or None,
+                      "area": h.get("area") or None, "areaUseful": h.get("area_util") or None,
+                      "floor": (h.get("floor") or None), "desc": h.get("description") or "",
+                      "photos": [p for p in (h.get("pictures") or []) if isinstance(p, str)][:20],
+                      "garage": h.get("has_garage_included"), "storage": h.get("has_storage_room_included")}))
+        url = (d.get("next") or "").replace("http://", "https://")
+        if not url:
+            break
+    return out
+
+
+ADAPTERS = {"inmovirtual": inmovirtual, "inmovirtual_iframe": inmovirtual_iframe, "sitemap": sitemap, "crawl": crawl,
+            "witei": witei}

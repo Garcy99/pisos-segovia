@@ -19,12 +19,27 @@ GitHub Actions (1 vez al día, gratis)              Móvil
 ```
 
 - **Inmobiliarias** (escaneo directo de su web): Segohouse, Casa & Vida, Domalia, Segopuzzle,
-  Compra tu Casa, Mundo House, Innova House, Inmobiliaria Sergil, Ámbito Segovia y Alrealty.
+  Compra tu Casa, Mundo House, Innova House, Inmobiliaria Sergil, Ámbito Segovia, Alrealty y
+  Triángulo Inmobiliaria.
   Se añaden más en [`scanner/sources.json`](scanner/sources.json).
 - **Portales**: no se raspan sus webs (lo prohíben y bloquean). Tú creas búsquedas guardadas
   con aviso por email y el escáner lee esos correos de una etiqueta de Gmail.
 - **Ubicación**: cada anuncio se sitúa en su municipio/núcleo con el nomenclátor de
   OpenStreetMap; lo que cae fuera de la provincia (Madrid, Ávila…) se descarta.
+
+## Control de calidad
+
+- **Pruebas** (`scanner/tests`): casos que reproducen cada formato de web y cada fallo ya corregido;
+  se ejecutan en cada cambio del escáner.
+- **Vigilancia diaria**: si una web falla varios días, se queda sin anuncios o pierde muchos de golpe,
+  el catálogo lleva un aviso que la app muestra en Ajustes y notifica.
+- **Auditoría diaria**: se reabren 30 fichas al azar y se comprueba que el precio publicado aparece
+  en la web original; los dudosos se marcan en la app. `tools/auditar_precios.py` hace la
+  auditoría completa a mano.
+- **Ubicación por calle**: si el anuncio nombra la calle, se sitúa en ella con Nominatim
+  (OpenStreetMap), con caché y respetando su límite de uso.
+- **Capturas**: cada versión de la app se abre en un emulador y se fotografían sus pantallas
+  (artefacto *capturas* del workflow *Compilar APK*).
 
 ## Puesta en marcha
 
