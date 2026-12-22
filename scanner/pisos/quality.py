@@ -61,12 +61,15 @@ def _check(group: list[dict]) -> list[tuple[str, str]]:
         r = net.get(l["url"])
         if r is None or r.status_code != 200:
             continue
+        key = l["id"].split(":", 1)[-1]
+        if r.history and key not in (r.url or ""):
+            continue  # la web redirige (límite de peticiones o retirado): no se puede comprobar hoy
         text = re.sub(r"<[^>]+>", " ", r.text)
         p = l["price"]
         found = re.search(r"(?<![\d.])(" + re.escape(_fmt(p)) + "|" + str(p) + r")(?![\d.])", text)
         if not found:
             out.append((l["id"], f"el precio {_fmt(p)} € no aparece en la ficha"))
-        elif l.get("area") and not 250 <= p / l["area"] <= 7000:
+        elif l.get("area") and not 100 <= p / l["area"] <= 8000:  # casas de pueblo pueden ir a 150 €/m²
             out.append((l["id"], f"precio por m² raro ({int(p / l['area'])} €/m²)"))
         else:
             out.append((l["id"], "ok"))

@@ -91,11 +91,12 @@ fun FavButton(isFav: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-fun factsLine(l: Listing): String = listOfNotNull(
+fun factsLine(l: Listing, withPpm: Boolean = false): String = listOfNotNull(
     l.rooms?.let { if (it == 1) "1 hab" else "$it hab" },
     l.baths?.let { if (it == 1) "1 baño" else "$it baños" },
     l.area?.let { "$it m²" },
     l.floor?.takeIf { it.isNotBlank() }?.let { f -> if (f.first().isDigit()) "${f.trimEnd('ª')}ª planta" else f.replaceFirstChar { it.uppercase() } },
+    if (withPpm) l.pricePerM2?.let { "$it €/m²" } else null,
 ).joinToString(" · ")
 
 @Composable
@@ -167,10 +168,6 @@ fun HomeCard(
             PriceChange(l)
             Spacer(Modifier.width(6.dp))
             ZoneBadge(l)
-            Spacer(Modifier.weight(1f))
-            l.pricePerM2?.let {
-                Text("$it €/m²", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
         if (l.priceDoubt != null) {
             Text("Precio sin confirmar: revísalo en el anuncio", style = MaterialTheme.typography.bodySmall,
@@ -182,7 +179,7 @@ fun HomeCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        val facts = factsLine(l)
+        val facts = factsLine(l, withPpm = true)
         if (facts.isNotEmpty()) {
             Text(facts, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

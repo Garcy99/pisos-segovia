@@ -105,9 +105,17 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             }
         }
         lifecycle.addObserver(obs)
+        // los primeros eventos son del propio mapa al colocarse: no cuentan como "has movido el mapa"
+        val readyAt = System.currentTimeMillis() + 2000
         val listener = object : MapListener {
-            override fun onScroll(event: ScrollEvent?): Boolean { moved = true; viewTick++; return false }
-            override fun onZoom(event: ZoomEvent?): Boolean { moved = true; viewTick++; return false }
+            override fun onScroll(event: ScrollEvent?): Boolean {
+                if (System.currentTimeMillis() > readyAt) moved = true
+                viewTick++; return false
+            }
+            override fun onZoom(event: ZoomEvent?): Boolean {
+                if (System.currentTimeMillis() > readyAt) moved = true
+                viewTick++; return false
+            }
         }
         mapView.addMapListener(listener)
         onDispose {
