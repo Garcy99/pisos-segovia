@@ -1,8 +1,8 @@
 [
   {"id": "segohouse", "name": "Segohouse", "web": "https://www.segohouse.com", "kind": "inmovirtual",
-   "base": "https://www.segohouse.com", "client": "79828", "photos": "prefix"},
+   "base": "https://www.segohouse.com", "client": "79828", "photos": "prefix", "coords": true},
   {"id": "casavida", "name": "Casa & Vida", "web": "https://www.casavida.info", "kind": "inmovirtual",
-   "base": "https://www.casavida.info", "client": "77615", "photos": "prefix"},
+   "base": "https://www.casavida.info", "client": "77615", "photos": "prefix", "coords": true},
   {"id": "domalia", "name": "Domalia", "web": "https://www.domalia.com", "kind": "inmovirtual_iframe",
    "url": "https://www.domalia.com/recursos/buscador.php?ID=wkmzw2uyfrvb", "photos": "prefix"},
   {"id": "segopuzzle", "name": "Segopuzzle", "web": "https://www.segopuzzle.com", "kind": "inmovirtual_iframe",
@@ -29,5 +29,7 @@
    "start": ["https://alrealty.es/venta"],
    "detail": "alrealty\\.es/inmueble/([^/?#]+)$", "photos": "dir"},
   {"id": "triangulo", "name": "Triángulo Inmobiliaria", "web": "https://www.trianguloinmobiliaria.com", "kind": "witei",
-   "base": "https://www.trianguloinmobiliaria.com"}
+   "base": "https://www.trianguloinmobiliaria.com"},
+  {"id": "aliseda", "name": "Aliseda (bancos)", "web": "https://www.alisedainmobiliaria.com", "kind": "aliseda",
+   "url": "https://www.alisedainmobiliaria.com/comprar-viviendas/castilla-y-leon/segovia"}
 ]

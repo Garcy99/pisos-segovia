@@ -85,6 +85,9 @@ fun CompareScreen(vm: MainViewModel, onOpen: (String) -> Unit, onBack: () -> Uni
             "Estado" to { h -> h.main.condition?.let { CONDITION_LABELS[it] } ?: "—" },
             "Parcela" to { h -> h.main.plot?.let { "$it m²" } ?: "—" },
             "Distancia" to { h -> h.main.km?.let { "${it.roundToInt()} km" } ?: "—" },
+            "Al AVE" to { h -> h.main.drive["ave"]?.let { "$it min" } ?: "—" },
+            "A Madrid" to { h -> h.main.drive["madrid"]?.let { "$it min" } ?: "—" },
+            "m² Catastro" to { h -> user.catastro[h.main.id]?.area?.let { "$it m²" } ?: "—" },
             "Anunciado" to { h -> "${h.main.daysSinceFirstSeen()} días" },
             "Bajada" to { h -> h.main.priceChange?.takeIf { it < 0 }?.let { formatPrice(-it) } ?: "—" },
         )

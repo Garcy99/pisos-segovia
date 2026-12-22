@@ -75,6 +75,8 @@ data class Listing(
     val group: String? = null,
     val street: String? = null,       // calle, si se ha podido situar el anuncio en ella
     val priceDoubt: String? = null,   // la auditoría no ha podido confirmar el precio
+    val near: Map<String, JsonArray> = emptyMap(),  // servicio -> [km, nombre]
+    val drive: Map<String, Int> = emptyMap(),       // destino -> minutos en coche
 ) {
     val pricePerM2: Int? get() = if (price != null && area != null && area > 0) price / area else null
 
@@ -104,6 +106,21 @@ data class Listing(
             municipio != null && municipio != place -> "$place · $municipio"
             else -> place
         }
+}
+
+val DRIVE_LABELS = linkedMapOf(
+    "segovia" to "Segovia centro", "ave" to "Estación del AVE", "hospital" to "Hospital", "madrid" to "Madrid (Moncloa)",
+)
+val AROUND_LABELS = linkedMapOf(
+    "super" to "Supermercado", "colegio" to "Colegio", "salud" to "Centro médico", "farmacia" to "Farmacia",
+    "bus" to "Parada de bus", "tren" to "Estación de tren",
+)
+
+/** (km, nombre) del servicio más cercano de ese tipo. */
+fun Listing.nearest(kind: String): Pair<Double, String>? {
+    val a = near[kind] ?: return null
+    val km = a.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return null
+    return km to (a.getOrNull(1)?.jsonPrimitive?.contentOrNull ?: "")
 }
 
 val TYPE_LABELS = linkedMapOf(

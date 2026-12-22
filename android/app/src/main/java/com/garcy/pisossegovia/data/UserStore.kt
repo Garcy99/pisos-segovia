@@ -52,6 +52,8 @@ data class UserData(
     val notifiedAlerts: String = "",             // huella de los avisos de fuentes ya notificados
     val compare: List<String> = emptyList(),     // anuncios marcados para comparar (máx. 3)
     val calc: CalcPrefs = CalcPrefs(),
+    val catastro: Map<String, CatastroInfo> = emptyMap(),  // anuncio -> datos oficiales consultados
+    val realPrices: Map<String, Int> = emptyMap(),         // "grupo|municipio" -> €/m² real (Notariado)
 )
 
 /** Búsqueda guardada: unos filtros con nombre y, si se quiere, sus propios avisos. */
@@ -107,6 +109,8 @@ class UserStore(context: Context) {
                 seen = u.seen + other.seen,
                 filters = other.filters,
                 calc = other.calc,
+                catastro = u.catastro + other.catastro,
+                realPrices = u.realPrices + other.realPrices,
             )
         }
         other.favorites.size

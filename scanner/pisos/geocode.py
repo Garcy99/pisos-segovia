@@ -9,7 +9,7 @@ import time
 
 import requests
 
-from .geo import Gazetteer, haversine_km, norm
+from .geo import SEGOVIA, Gazetteer, haversine_km, norm
 
 URL = "https://nominatim.openstreetmap.org/search"
 UA = "pisos-segovia/1.0 (+https://github.com/Garcy99/pisos-segovia)"
@@ -28,11 +28,24 @@ BAD_NAMES = re.compile(r"^(principal|mayor del pueblo|tranquila|sin salida|peato
                        r"muy|con|en|para|de)$", re.I)
 
 
-def find_street(*texts: str | None) -> str | None:
-    for t in texts:
+# "a 5 minutos de la Plaza Mayor", "junto al Paseo Nuevo": es una referencia, no la dirección
+NEARBY = re.compile(r"(cerca|cercan|minuto|\bmin\b|junto|pr[óo]xim|metros|pasos|al lado|vistas|frente|acceso|"
+                    r"salida|visitar|ll[áa]manos|oficina|inmobiliaria|entre|hasta|zona)", re.I)
+ADDRESS = re.compile(r"\b(?:en|sit[ao]|situad[oa] en|ubicad[oa] en)\s+(?:la\s+|el\s+)?$", re.I)
+LANDMARK = re.compile(r"^(?:plaza (?:mayor|de toros|oriental)|carretera\b|avenida (?:del )?acueducto$)", re.I)
+
+
+def find_street(title: str | None, desc: str | None = None) -> str | None:
+    """Calle del anuncio. En el título vale cualquiera; en la descripción solo si se presenta como
+    dirección ("situado en la calle X") y no como referencia de cercanía."""
+    for t, strict in ((title, False), (desc, True)):
         if not t:
             continue
         for m in STREET.finditer(t):
+            if strict:
+                before = t[max(0, m.start() - 60): m.start()]
+                if not ADDRESS.search(before) or NEARBY.search(before):
+                    continue
             kind = STREET_TYPES.get(m.group(1).lower(), m.group(1).lower())
             name = re.sub(r"\s+", " ", m.group(2)).strip(" .,")
             core = re.sub(r"^(?:(?:del?|la|las|los|el)\s+)+", "", name, flags=re.I)
@@ -41,8 +54,21 @@ def find_street(*texts: str | None) -> str | None:
             name = re.split(r"\s+(?:n[ºo°]|num|número|\d{1,3}\b)", name)[0].strip()
             if len(name) < 3 or BAD_NAMES.match(name):
                 continue
+            # cortar donde acaba el nombre propio: "Padre Claret a dos minutos" -> "Padre Claret"
+            words = []
+            for w in name.split():
+                if re.fullmatch(r"n[ºo°.]*", w, re.I) or (w[0].islower() and w not in ("de", "del", "la", "las", "los", "el", "y")):
+                    break
+                words.append(w)
+            while words and words[-1].lower() in ("de", "del", "la", "las", "los", "el", "y"):
+                words.pop()
+            name = " ".join(words)
+            if len(name) < 3:
+                continue
             if name.isupper():
                 name = name.title()
+            if LANDMARK.match(f"{kind} {name}"):
+                continue
             return f"{kind} {name}"
     return None
 
@@ -85,7 +111,7 @@ class Geocoder:
 
     def refine(self, l: dict) -> bool:
         """Si el anuncio nombra su calle y se encuentra cerca de su pueblo/barrio, usa ese punto."""
-        if l.get("geo") in ("exacta", "calle") or l.get("lat") is None or not l.get("place"):
+        if l.get("geo") in ("aprox", "calle") or l.get("lat") is None or not l.get("place"):
             return False
         street = find_street(l.get("title"), (l.get("desc") or "")[:600])
         if not street:
@@ -97,4 +123,5 @@ class Geocoder:
         if haversine_km(pt, (l["lat"], l["lon"])) > MAX_KM or not self.gaz.inside(*pt):
             return False
         l["lat"], l["lon"], l["geo"], l["street"] = pt[0], pt[1], "calle", street
+        l["km"] = round(haversine_km(pt, SEGOVIA), 1)
         return True

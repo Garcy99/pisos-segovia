@@ -8,6 +8,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** "Cerca" para los filtros de servicios: en línea recta, unos 15-20 minutos andando. */
+const val SERVICE_KM = 1.2
+
 const val SEGOVIA_LAT = 40.9481
 const val SEGOVIA_LON = -4.1184
 
@@ -33,6 +36,8 @@ data class Filters(
     val bbox: List<Double>? = null,     // zona del mapa: [sur, oeste, norte, este]
     val hideSeen: Boolean = false,      // ocultar los ya abiertos
     val belowZone: Boolean = false,     // solo por debajo del precio medio de su zona
+    val maxDrive: Map<String, Int> = emptyMap(),  // destino -> minutos máximos en coche
+    val services: Set<String> = emptySet(),       // servicios que debe tener a menos de SERVICE_KM
 ) {
     val activeCount: Int
         get() = listOf(
@@ -40,6 +45,7 @@ data class Filters(
             roomsMin > 0, bathsMin > 0, types.isNotEmpty(), conditions.isNotEmpty(), features.isNotEmpty(),
             radiusKm != null, municipios.isNotEmpty(), maxDays != null, onlyDrops, excludeGroundFloor,
             sources.isNotEmpty(), bbox != null, hideSeen, belowZone,
+            maxDrive.isNotEmpty(), services.isNotEmpty(),
         ).count { it }
 }
 
@@ -105,6 +111,8 @@ fun Listing.matches(f: Filters, today: LocalDate = LocalDate.now()): Boolean {
         val lo = lon ?: return false
         if (la < f.bbox[0] || la > f.bbox[2] || lo < f.bbox[1] || lo > f.bbox[3]) return false
     }
+    if (f.maxDrive.any { (k, max) -> (drive[k] ?: Int.MAX_VALUE) > max }) return false
+    if (f.services.any { k -> (nearest(k)?.first ?: 99.0) > SERVICE_KM }) return false
     if (f.belowZone && (ZoneIndex.diffPct(this) ?: 0) >= 0) return false
     return true
 }

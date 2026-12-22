@@ -43,7 +43,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon --parallel testReleaseUnitTest assembleRelease
 
       - name: Preparar APK
         run: cp android/app/build/outputs/apk/release/app-release.apk "PisosSegovia-1.0.${{ github.run_number }}.apk"

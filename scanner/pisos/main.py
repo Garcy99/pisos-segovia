@@ -61,7 +61,7 @@ def locate(names: list[str], texts: list[str | None], coords: list[tuple[float, 
     lat, lon, geo = entry["lat"], entry["lon"], "lugar"
     near = [c for c in (coords or []) if haversine_km(c, (lat, lon)) < 8 and gaz.inside(*c)]
     if len(near) == 1:
-        (lat, lon), geo = near[0], "exacta"
+        (lat, lon), geo = near[0], "aprox"
     muni = entry["name"]
     if entry["kind"] != "municipio":
         best = min(((haversine_km((m["lat"], m["lon"]), (entry["lat"], entry["lon"])), m["name"])
@@ -69,6 +69,31 @@ def locate(names: list[str], texts: list[str | None], coords: list[tuple[float, 
         muni = best[1] if best[0] < 8 else None
     return {"place": entry["name"], "municipio": muni, "lat": round(lat, 5), "lon": round(lon, 5), "geo": geo,
             "km": round(haversine_km((lat, lon), SEGOVIA), 1)}
+
+
+def fix_locations(listings: list[dict], coord_sources: set[str]) -> int:
+    """Devuelve al centro de su pueblo/barrio los anuncios cuyo punto no es suyo: webs que ponen la
+    oficina de la inmobiliaria en el mapa, o un mismo punto repetido en 3 o más anuncios."""
+    seen: dict[tuple, int] = {}
+    for l in listings:
+        if l.get("geo") in ("exacta", "aprox"):
+            k = (l["src"], l["lat"], l["lon"])
+            seen[k] = seen.get(k, 0) + 1
+    fixed = 0
+    for l in listings:
+        if l.get("geo") == "calle":  # se recalcula en cada escaneo
+            l.pop("street", None)
+        elif l.get("geo") not in ("exacta", "aprox"):
+            continue
+        elif l["src"] in coord_sources and seen[(l["src"], l["lat"], l["lon"])] < 3:
+            l["geo"] = "aprox"
+            continue
+        e = GAZ.exact(l.get("place"))
+        if e:
+            l["lat"], l["lon"], l["geo"] = e["lat"], e["lon"], "lugar"
+            l["km"] = round(haversine_km((e["lat"], e["lon"]), SEGOVIA), 1)
+            fixed += 1
+    return fixed
 
 
 def _clean_desc(s: str | None) -> str | None:
@@ -166,7 +191,7 @@ def scan_agency(src: dict, prev_by_id: dict, cache: dict, today: str, limit: int
             continue
         texts = [d["title"], d["og_title"], c.title, d["description"]]
         loc = locate(title_names(d["title"]) + title_names(d["og_title"]) + c.names + _label_places(d["main"]),
-                     texts, d["coords"])
+                     texts, d["coords"] if src.get("coords") else None)
         if loc is None or (loc["place"] == "Segovia" and GAZ.other_province(d["title"], d["og_title"])):
             if GAZ.other_province(d["title"], d["og_title"], d["description"]):
                 cache[c.url] = {"checked": today, "skip": "fuera-de-provincia"}
@@ -225,6 +250,8 @@ def _from_api(src: dict, c: Candidate, lid: str):
     d = c.data
     title = d.get("title") or ""
     typ = classify_type(title) or d.get("type")
+    if d.get("excluded") and typ == "excluido":
+        return None
     if typ in (None, "excluido") and d.get("excluded"):
         return None
     if typ == "excluido" or is_rental(title):
@@ -379,6 +406,9 @@ def main(argv=None):
                   and l.get("srcKind") == "agencia" and l.get("active", True)]
     listings = merge(prev, fresh, ok_sources, a.today)
 
+    moved = fix_locations(listings, {s["id"] for s in load_json(a.sources, []) if s.get("coords")})
+    print(f"[ubicación] corregidas={moved}", flush=True)
+
     # ubicación por calle (Nominatim, con caché), antes de buscar duplicados porque usan la distancia
     if not a.no_geocode:
         from .geocode import Geocoder
@@ -386,6 +416,11 @@ def main(argv=None):
         refined = sum(gc.refine(l) for l in listings if l.get("active", True))
         print(f"[geocodificación] con calle={sum(1 for l in listings if l.get('geo') == 'calle')} "
               f"nuevas_hoy={refined} consultas={gc.new}", flush=True)
+
+    from .around import Around
+    ar = Around()
+    for l in listings:
+        ar.add(l)
 
     group_duplicates(listings)
     listings.sort(key=lambda l: (l.get("firstSeen", ""), l.get("price") or 0), reverse=True)

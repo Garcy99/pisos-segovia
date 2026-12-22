@@ -8,12 +8,14 @@ Tipos de adaptador (campo "kind" en sources.json):
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
+from .extract import classify_type
 from .net import Net
 
 
@@ -276,5 +278,34 @@ def witei(net: Net, src: dict) -> list[Candidate]:
     return out
 
 
-ADAPTERS = {"inmovirtual": inmovirtual, "inmovirtual_iframe": inmovirtual_iframe, "sitemap": sitemap, "crawl": crawl,
+# ---------------------------------------------------------------- Aliseda (inmuebles de bancos)
+
+def aliseda(net: Net, src: dict) -> list[Candidate]:
+    """Listado provincial de Aliseda: los anuncios van en un JSON dentro de la propia página. Solo se
+    copian los datos de la vivienda (la página incluye también contactos de gestores: se ignoran)."""
+    r = net.get(src["url"])
+    if r is None or r.status_code != 200:
+        raise RuntimeError(f"listado no disponible (HTTP {r.status_code if r is not None else 'sin respuesta'})")
+    m = re.search(r'<script id="serverApp-state"[^>]*>(.*?)</script>', r.text, re.S)
+    if not m:
+        raise RuntimeError("la página ya no incluye los datos del listado")
+    out = []
+    for h in json.loads(m.group(1)).get("list-feature-state", {}).get("listResults", []):
+        price, city = int(h.get("price") or 0), (h.get("address") or {}).get("Ciudad") or ""
+        if price < 5000 or not h.get("id"):
+            continue
+        desc = h.get("Description") or ""
+        typ = classify_type(desc[:80])
+        out.append(Candidate(
+            url=f"https://www.alisedainmobiliaria.com/inmueble/{h['id']}", key=str(h["id"]), names=[city],
+            data={"type": typ, "excluded": typ in (None, "excluido"), "title": "", "price": price,
+                  "rooms": h.get("Bedrooms") or None, "baths": h.get("Bathrooms") or None,
+                  "area": h.get("ConstructedArea") or None, "areaUseful": h.get("UsableArea") or None,
+                  "floor": None, "desc": desc,
+                  "photos": [i["urlImage"] for i in (h.get("images") or []) if isinstance(i, dict) and i.get("urlImage")][:20]
+                  or ([h["Imagen"]] if h.get("Imagen") else [])}))
+    return out
+
+
+ADAPTERS = {"aliseda": aliseda, "inmovirtual": inmovirtual, "inmovirtual_iframe": inmovirtual_iframe, "sitemap": sitemap, "crawl": crawl,
             "witei": witei}

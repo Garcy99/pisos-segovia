@@ -183,3 +183,53 @@ def test_mismo_piso_en_dos_webs():
     ls = [_l("a:1", "a", 373000, area=140, rooms=4), _l("b:9", "b", 373000, area=140, rooms=4)]
     group_duplicates(ls)
     assert ls[0].get("group") and ls[0]["group"] == ls[1]["group"]
+
+
+# ---------------------------------------------------------------- ubicaciones que no son del piso
+
+@pytest.mark.parametrize("desc", [
+    "Vivienda reformada a 5 minutos de la Plaza Mayor y del Acueducto",
+    "Llámanos o visita nuestra oficina en Calle Escultor Marinas, 10",
+    "Piso junto al Paseo del Salón, con vistas",
+])
+def test_referencia_cercana_no_es_la_direccion(desc):
+    assert find_street("Piso en Segovia", desc) is None
+
+
+def test_direccion_en_la_descripcion():
+    assert find_street("Casa en Cuéllar", "Casa situada en la calle Cogeces, con patio") == "calle Cogeces"
+
+
+def _geo(id_, src, lat, lon, place, geo="exacta"):
+    return _l(id_, src, 100000, lat=lat, lon=lon, place=place, geo=geo)
+
+
+def test_oficina_de_la_inmobiliaria_no_es_la_ubicacion():
+    # Compratucasa: todas las fichas llevan en el mapa las coordenadas de su oficina
+    ls = [_geo("c:1", "compratucasa", 40.94465, -4.11979, "Parque Robledo")]
+    assert M.fix_locations(ls, {"segohouse"}) == 1
+    assert ls[0]["geo"] == "lugar" and ls[0]["km"] > 5
+
+
+def test_punto_repetido_se_descarta_aunque_la_web_sea_fiable():
+    ls = [_geo(f"s:{i}", "segohouse", 40.94, -4.11, "Encinillas") for i in range(3)]
+    ls.append(_geo("s:9", "segohouse", 40.93657, -4.11311, "Segovia"))
+    assert M.fix_locations(ls, {"segohouse"}) == 3
+    assert ls[3]["geo"] == "aprox" and ls[3]["lat"] == 40.93657
+
+
+def test_alrededores():
+    from pisos.around import Around
+    a = Around({"super": [[40.95, -4.12, "Súper"], [41.2, -4.0, "Lejos"]]},
+               {"dest": ["segovia", "madrid"], "min": {"40.95,-4.12": [3, 65]}})
+    l = _geo("x:1", "x", 40.951, -4.12, "Segovia", "lugar")
+    a.add(l)
+    assert l["near"]["super"] == [0.1, "Súper"] and l["drive"] == {"segovia": 3, "madrid": 65}
+    lejos = _geo("x:2", "x", 41.3, -3.5, "Riaza", "lugar")
+    a.add(lejos)
+    assert lejos["drive"] == {}
+
+
+def test_subasta_del_boe_por_email():
+    from pisos.emails import LinkResolver
+    assert LinkResolver.match("https://subastas.boe.es/detalleSubasta.php?idSub=SUB-JA-2026-251234") == ("boe", "SUB-JA-2026-251234")

@@ -18,6 +18,7 @@ open ficha;     shot 4-ficha 20
 up; shot 5-ficha-2 4
 up; shot 6-ficha-3 4
 up; shot 7-ficha-4 4
+for i in 5 6 7 8; do up; shot "7-ficha-$i" 3; done
 open favoritos; shot 8-favoritos 12
 open ajustes;   shot 9-ajustes 12
 up; shot 10-ajustes-2 4

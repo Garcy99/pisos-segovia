@@ -213,6 +213,17 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit, onCompare: (
                     Divider()
                     ZoneSection(l)
                 }
+                if (l.pricePerM2 != null && (l.municipio ?: l.place) != null) {
+                    val key = com.garcy.pisossegovia.data.ZoneIndex.group(l.type) + "|" + (l.municipio ?: l.place)
+                    Divider()
+                    RealPriceSection(l, user.realPrices[key]) { vm.setRealPrice(key, it) }
+                }
+                if (l.near.isNotEmpty() || l.drive.isNotEmpty()) {
+                    Divider()
+                    AroundSection(l)
+                }
+                Divider()
+                CatastroSection(l, user.catastro[l.id]) { vm.setCatastro(l.id, it) }
                 if (l.price != null) {
                     Divider()
                     Calculator(l, user.calc) { vm.setCalc(it) }

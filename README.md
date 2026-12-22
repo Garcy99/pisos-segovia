@@ -19,11 +19,16 @@ GitHub Actions (1 vez al día, gratis)              Móvil
 ```
 
 - **Inmobiliarias** (escaneo directo de su web): Segohouse, Casa & Vida, Domalia, Segopuzzle,
-  Compra tu Casa, Mundo House, Innova House, Inmobiliaria Sergil, Ámbito Segovia, Alrealty y
-  Triángulo Inmobiliaria.
+  Compra tu Casa, Mundo House, Innova House, Inmobiliaria Sergil, Ámbito Segovia, Alrealty,
+  Triángulo Inmobiliaria y Aliseda (inmuebles de bancos).
   Se añaden más en [`scanner/sources.json`](scanner/sources.json).
 - **Portales**: no se raspan sus webs (lo prohíben y bloquean). Tú creas búsquedas guardadas
   con aviso por email y el escáner lee esos correos de una etiqueta de Gmail.
+- **Subastas**: el portal del BOE no admite robots; crea en él una alerta por email para Segovia y
+  llegará por la misma vía que los portales.
+- **Alrededores**: servicios de OpenStreetMap y minutos en coche de OSRM, precalculados con
+  `tools/build_around.py`.
+- **Catastro y Notariado**: se consultan desde el móvil y solo se guardan en él.
 - **Ubicación**: cada anuncio se sitúa en su municipio/núcleo con el nomenclátor de
   OpenStreetMap; lo que cae fuera de la provincia (Madrid, Ávila…) se descarta.
 
@@ -53,13 +58,19 @@ Las versiones nuevas se instalan encima sin perder favoritos ni notas.
 
 1. **Etiqueta y filtro en Gmail**: crea la etiqueta `Pisos` y un filtro
    (*Mostrar opciones de búsqueda* → *De*:
-   `idealista.com OR fotocasa.es OR pisos.com OR habitaclia.com OR yaencontre.com OR indomio.es`)
+   `idealista.com OR fotocasa.es OR pisos.com OR habitaclia.com OR yaencontre.com OR indomio.es OR milanuncios.com OR boe.es`)
    con *Aplicar la etiqueta: Pisos*. Puedes marcar también *Omitir Recibidos*.
 2. **Alertas**: en cada portal haz la búsqueda *Comprar · Provincia de Segovia* (sin más filtros;
    los filtros los pones en la app) y pulsa *Guardar búsqueda / Crear alerta* con aviso
    **inmediato o diario** por email. En Idealista activa también los avisos de bajada de precio.
 3. **Dar permiso de lectura al escáner** (elige una opción):
-   - **Recomendada: API de Gmail, solo lectura**
+   - **La más rápida: contraseña de aplicación.** Crea una en <https://myaccount.google.com/apppasswords>
+     (requiere verificación en dos pasos) y ejecuta esto, que la comprueba y la guarda cifrada:
+     ```powershell
+     .venv\Scripts\python tools\conectar_gmail.py
+     ```
+     Ojo: esa contraseña da acceso a todo el correo; el escáner solo abre la etiqueta, en modo lectura.
+   - **La más restringida: API de Gmail, solo lectura**
      1. <https://console.cloud.google.com> → crea un proyecto (p. ej. "pisos-segovia").
      2. *APIs y servicios → Biblioteca* → **Gmail API** → Habilitar.
      3. *Pantalla de consentimiento OAuth* → tipo **Externo**, rellena nombre y tu correo →
@@ -70,10 +81,6 @@ Las versiones nuevas se instalan encima sin perder favoritos ni notas.
         .venv\Scripts\python tools\gmail_auth.py
         ```
         Pega el ID y el secreto, acepta el permiso en el navegador y deja que guarde los secretos.
-   - **Alternativa: contraseña de aplicación (IMAP)**: requiere verificación en dos pasos.
-     Crea una en <https://myaccount.google.com/apppasswords> y guarda como secretos del
-     repositorio `GMAIL_USER` (tu dirección) y `GMAIL_APP_PASSWORD`. Ojo: da acceso a todo el
-     correo por IMAP, no solo lectura.
 4. Comprueba que se entienden tus alertas:
    ```powershell
    .venv\Scripts\python tools\probar_alertas.py 7

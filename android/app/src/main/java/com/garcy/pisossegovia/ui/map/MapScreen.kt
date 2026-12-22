@@ -204,7 +204,7 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                         Spacer(Modifier.height(2.dp))
                         Text(
                             when (l.geo) {
-                                "exacta" -> "Ubicación del anuncio"
+                                "aprox" -> "Zona que indica la inmobiliaria (±200 m)"
                                 "calle" -> "En ${l.street ?: "su calle"} (aproximada)"
                                 else -> "Ubicación aproximada (${l.place})"
                             },
@@ -278,7 +278,7 @@ private fun spread(h: Home): GeoPoint {
     val l = h.main
     val lat = l.lat!!
     val lon = l.lon!!
-    if (l.geo == "exacta") return GeoPoint(lat, lon)
+    if (l.geo == "aprox") return GeoPoint(lat, lon)
     val seed = (h.id.hashCode() and 0x7fffffff)
     val angle = (seed % 360) * Math.PI / 180
     val r = (if (l.geo == "calle") 0.0002 else 0.0008) + (seed / 360 % 20) * (if (l.geo == "calle") 0.00002 else 0.00018)

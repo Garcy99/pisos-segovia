@@ -34,7 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.garcy.pisossegovia.data.AROUND_LABELS
 import com.garcy.pisossegovia.data.CONDITION_LABELS
+import com.garcy.pisossegovia.data.DRIVE_LABELS
 import com.garcy.pisossegovia.data.FEATURE_LABELS
 import com.garcy.pisossegovia.data.Filters
 import com.garcy.pisossegovia.data.Home
@@ -159,6 +161,26 @@ fun FilterSheet(
                 Text("Municipios", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 ToggleChips(municipios.take(40).associateWith { it }, f.municipios) { f = f.copy(municipios = it) }
             }
+
+            Section("En coche, como mucho a…")
+            DRIVE_LABELS.forEach { (k, label) ->
+                val top = if (k == "madrid") 150 else 75
+                val v = f.maxDrive[k]
+                Text("$label: ${if (v == null) "sin límite" else "$v min"}", style = MaterialTheme.typography.bodyMedium)
+                Slider(
+                    value = (v ?: top).toFloat(),
+                    onValueChange = { x ->
+                        val m = (x / 5).roundToInt() * 5
+                        f = f.copy(maxDrive = if (m >= top) f.maxDrive - k else f.maxDrive + (k to m))
+                    },
+                    valueRange = 5f..top.toFloat(),
+                )
+            }
+
+            Section("Con estos servicios cerca")
+            ToggleChips(AROUND_LABELS, f.services) { f = f.copy(services = it) }
+            Text("A menos de 1,2 km. En los anuncios sin calle se mide desde el centro del pueblo o barrio.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Section("Publicado")
             val dayOpts = linkedMapOf("Cualquier fecha" to null, "Últimas 24 h" to 1, "Últimos 3 días" to 3, "Última semana" to 7, "Último mes" to 30)

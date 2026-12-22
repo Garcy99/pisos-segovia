@@ -81,6 +81,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun clearCompare() = viewModelScope.launch { pisos.store.update { it.copy(compare = emptyList()) } }
+    fun setCatastro(id: String, info: com.garcy.pisossegovia.data.CatastroInfo?) = viewModelScope.launch {
+        pisos.store.update { it.copy(catastro = if (info == null) it.catastro - id else it.catastro + (id to info)) }
+    }
+    fun setRealPrice(key: String, v: Int?) = viewModelScope.launch {
+        pisos.store.update { it.copy(realPrices = if (v == null || v == 0) it.realPrices - key else it.realPrices + (key to v)) }
+    }
     fun setCalc(c: CalcPrefs) = viewModelScope.launch { pisos.store.update { it.copy(calc = c) } }
 
     // ---------------------------------------------------------------- copia de seguridad

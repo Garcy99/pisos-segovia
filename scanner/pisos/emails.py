@@ -35,10 +35,12 @@ PORTALS = {
     "yaencontre": (r"yaencontre\.com/venta/[^\s\"'?#<>]*?/inmueble-([\w-]+)", "yaencontre", None),
     "indomio": (r"indomio\.es/(?:[a-z]{2}/)?anuncios/(\d{5,})", "Indomio", "https://www.indomio.es/anuncios/{id}/"),
     "milanuncios": (r"milanuncios\.com/[^\s\"'?#<>]*?-(\d{6,})\.htm", "Milanuncios", None),
+    "boe": (r"subastas\.boe\.es/(?:reg/)?detalleSubasta\.php\?idSub=([A-Z]{3}-[A-Z]{2}-[\w-]+)", "Subastas BOE",
+            "https://subastas.boe.es/detalleSubasta.php?idSub={id}"),
 }
 PORTAL_RX = {k: re.compile(v[0], re.I) for k, v in PORTALS.items()}
 PORTAL_DOMAINS = ("idealista.com", "fotocasa.es", "pisos.com", "habitaclia.com", "yaencontre.com", "indomio.es",
-                  "milanuncios.com")
+                  "milanuncios.com", "subastas.boe.es")
 
 
 # ---------------------------------------------------------------- acceso a Gmail
