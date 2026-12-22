@@ -81,8 +81,10 @@ class Geocoder:
         self.new = 0
         self.last = 0.0
 
-    def _query(self, q: str):
-        key = "geo:" + norm(q)
+    def _query(self, q: str, center: tuple[float, float]):
+        """Busca q solo dentro del recuadro de ~4 km alrededor del pueblo: hay calles homónimas en toda
+        la provincia. Solo valen vías (highway), no parajes ni comercios con ese nombre."""
+        key = f"geo2:{norm(q)}"
         hit = self.cache.get(key)
         if hit is not None:
             if hit.get("lat") is not None:
@@ -98,8 +100,12 @@ class Geocoder:
         self.last = time.time()
         self.new += 1
         try:
-            r = self.s.get(URL, params={"q": q, "format": "jsonv2", "limit": 1, "countrycodes": "es"}, timeout=20)
-            res = r.json() if r.status_code == 200 else []
+            r = self.s.get(URL, params={
+                "q": q, "format": "jsonv2", "limit": 3, "countrycodes": "es", "bounded": 1,
+                "viewbox": f"{center[1] - .048},{center[0] + .036},{center[1] + .048},{center[0] - .036}"}, timeout=20)
+            if r.status_code != 200:
+                return None  # sin guardar: se reintentará otro día
+            res = [x for x in r.json() if x.get("category") == "highway"]
         except Exception:
             return None  # sin guardar: se reintentará otro día
         if res:
@@ -117,7 +123,11 @@ class Geocoder:
         if not street:
             return False
         town = l.get("municipio") or l.get("place")
-        pt = self._query(f"{street}, {town}, Segovia")
+        here = (l["lat"], l["lon"])
+        pt = self._query(f"{street}, {town}", here)
+        short = re.sub(r"\b(?:del?|la|las|los|el)\s+", "", street)
+        if not pt and short != street:  # "avenida del Padre Claret" -> "avenida Padre Claret"
+            pt = self._query(f"{short}, {town}", here)
         if not pt:
             return False
         if haversine_km(pt, (l["lat"], l["lon"])) > MAX_KM or not self.gaz.inside(*pt):
