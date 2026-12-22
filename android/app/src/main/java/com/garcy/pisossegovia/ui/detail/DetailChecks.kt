@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.garcy.pisossegovia.data.AROUND_LABELS
@@ -194,10 +196,13 @@ fun CatastroSection(l: Listing, saved: CatastroInfo?, onSave: (CatastroInfo?) ->
         Text("Los anuncios no dan la dirección exacta. Pídesela a la inmobiliaria y compara aquí los metros y el año con los oficiales.",
             style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(street, { street = it }, label = { Text("Calle o referencia catastral") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = if (Catastro.isRc(street)) ImeAction.Search else ImeAction.Next),
+            keyboardActions = KeyboardActions(onSearch = { search() }),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             OutlinedTextField(number, { number = it.filter(Char::isDigit).take(4) }, label = { Text("Número") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(120.dp))
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { if (street.length >= 3 && number.isNotBlank()) search() }), modifier = Modifier.width(120.dp))
             Button(onClick = { search() }, enabled = !busy && (Catastro.isRc(street) || (street.length >= 3 && number.isNotBlank())),
                 modifier = Modifier.padding(top = 12.dp)) { Text(if (busy) "Buscando…" else "Buscar") }
         }

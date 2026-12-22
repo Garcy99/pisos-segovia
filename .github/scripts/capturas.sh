@@ -27,7 +27,12 @@ half() { adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*40/100)) 500
 open ficha; sleep 15
 for i in $(seq 1 22); do tap "Calle o referencia catastral" && break; half; done
 sleep 1; adb shell input text 5438201VL0353N0001SW; sleep 1; adb shell input keyevent 4; sleep 1
-tap "Buscar"; shot 7-catastro 8
+for i in 1 2 3; do tap "Buscar" && break; half; done
+shot 7-catastro 8
+adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -q "PZ MAYOR 1" && echo "CATASTRO OK" | tee capturas/catastro.txt || echo "CATASTRO FALLA" | tee capturas/catastro.txt
+open ficha; sleep 15
+for i in $(seq 1 14); do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -q 'text="Alrededores"' && break; half; done
+half; shot 7-alrededores 1
 open favoritos; shot 8-favoritos 12
 open ajustes;   shot 9-ajustes 12
 up; shot 10-ajustes-2 4
