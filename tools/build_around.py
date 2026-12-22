@@ -15,8 +15,8 @@ BBOX = "40.60,-4.75,41.62,-3.15"
 KINDS = {"super": '["shop"~"^(supermarket|convenience)$"]', "colegio": '["amenity"="school"]',
          "salud": '["amenity"~"^(clinic|hospital|doctors)$"]', "farmacia": '["amenity"="pharmacy"]',
          "bus": '["highway"="bus_stop"]', "tren": '["railway"~"^(station|halt)$"]'}
-DEST = {"segovia": (40.9481, -4.1184), "madrid": (40.4340, -3.7190), "ave": (40.9101, -4.0947),
-        "hospital": (40.9395, -4.1167)}
+DEST = {"segovia": (40.9481, -4.1184), "madrid": (40.4340, -3.7190), "ave": (40.91014, -4.09476),
+        "hospital": (40.94273, -4.12883)}
 
 
 def overpass(q):
