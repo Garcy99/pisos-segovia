@@ -54,6 +54,8 @@ import kotlin.math.roundToInt
 
 private val ES = Locale("es", "ES")
 
+private fun pct(v: Double): String = String.format(ES, if (v % 1.0 == 0.0) "%.0f %%" else "%.1f %%", v)
+
 /** "En el catálogo desde el 3 dic (19 días) · ha bajado un 6 % desde entonces". */
 @Composable
 fun MarketTime(home: Home) {
@@ -138,8 +140,8 @@ fun Calculator(l: Listing, prefs: CalcPrefs, onChange: (CalcPrefs) -> Unit) {
             Text("Necesitas ahorrado unos ${eur(cash)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
             CalcRow("Entrada (${p.downPct} %)", eur(down))
-            CalcRow(if (isNew) "IVA y AJD (${p.newTaxPct} %)" else "Impuesto ITP (${p.taxPct} %)", eur(taxes))
-            CalcRow("Notaría, registro, gestoría (${p.feesPct} %)", eur(fees))
+            CalcRow(if (isNew) "IVA y AJD (${pct(p.newTaxPct)})" else "Impuesto ITP (${pct(p.taxPct)})", eur(taxes))
+            CalcRow("Notaría, registro, gestoría (${pct(p.feesPct)})", eur(fees))
             CalcRow("Hipoteca", eur(loan))
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SliderRow("Entrada", "${p.downPct} %", p.downPct.toFloat(), 0f..50f) { p = p.copy(downPct = it.roundToInt()) }

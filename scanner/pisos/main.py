@@ -230,6 +230,8 @@ def _from_api(src: dict, c: Candidate, lid: str):
     if typ == "excluido" or is_rental(title):
         return None
     desc = d.get("desc") or ""
+    if classify_type(desc[:120]) == "excluido":
+        return None  # "VENTA DE EDIFICIO…", "Se vende local…": el tipo de la API no basta
     loc = locate(title_names(title) + c.names, [title, desc])
     if loc is None and GAZ.other_province(title, desc):
         return "fuera"

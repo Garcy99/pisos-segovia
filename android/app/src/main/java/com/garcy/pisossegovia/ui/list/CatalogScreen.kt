@@ -122,7 +122,7 @@ fun CatalogScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                             value = query,
                             onValueChange = { query = it },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("Buscar calle, pueblo…", maxLines = 1) },
+                            placeholder = { Text("Calle o pueblo", maxLines = 1) },
                             leadingIcon = { Icon(Icons.Outlined.Search, null) },
                             trailingIcon = {
                                 if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Borrar") }
