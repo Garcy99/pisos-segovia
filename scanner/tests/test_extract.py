@@ -233,3 +233,9 @@ def test_alrededores():
 def test_subasta_del_boe_por_email():
     from pisos.emails import LinkResolver
     assert LinkResolver.match("https://subastas.boe.es/detalleSubasta.php?idSub=SUB-JA-2026-251234") == ("boe", "SUB-JA-2026-251234")
+
+
+def test_repesca_solo_de_las_webs_que_fallaron():
+    prev = {"sources": [{"id": "a", "ok": True, "kind": "agencia"}, {"id": "b", "ok": False, "kind": "agencia"},
+                        {"id": "email", "ok": False, "kind": "portal"}]}
+    assert M.failed_sources(prev) == {"b"}

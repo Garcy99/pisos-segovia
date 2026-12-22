@@ -337,6 +337,10 @@ def email_listings(recs: list[dict]) -> tuple[list[dict], int]:
     return out, outside
 
 
+def failed_sources(prev: dict) -> set[str]:
+    return {s["id"] for s in prev.get("sources", []) if not s.get("ok") and s.get("kind") == "agencia"}
+
+
 def load_json(path: str, default):
     try:
         with open(path, encoding="utf-8") as f:
@@ -354,6 +358,7 @@ def main(argv=None):
     ap.add_argument("--no-email", action="store_true")
     ap.add_argument("--limit", type=int, help="máximo de fichas a descargar por fuente (pruebas)")
     ap.add_argument("--today", default=dt.date.today().isoformat())
+    ap.add_argument("--only-failed", action="store_true", help="repesca: releer solo las webs que fallaron en el último escaneo")
     ap.add_argument("--no-geocode", action="store_true", help="no buscar calles en Nominatim")
     ap.add_argument("--no-audit", action="store_true", help="no auditar la muestra diaria de precios")
     a = ap.parse_args(argv)
@@ -367,6 +372,14 @@ def main(argv=None):
     prev = load_json(cat_path, {"listings": []})
     cache = load_json(cache_path, {})
     prev_by_id = {l["id"]: l for l in prev.get("listings", [])}
+    if a.only_failed:
+        bad = failed_sources(prev)
+        sources = [s for s in sources if s["id"] in bad]
+        if not sources:
+            print("Repesca: todas las webs se leyeron bien, no hay nada que hacer")
+            return
+        print("Repesca de:", ", ".join(s["name"] for s in sources), flush=True)
+        a.only, a.no_email, a.no_audit = ",".join(s["id"] for s in sources), True, True
 
     fresh, stats = [], []
     with ThreadPoolExecutor(max_workers=6) as ex:
@@ -436,7 +449,7 @@ def main(argv=None):
         print(f"[aviso] {al['name']}: {al['msg']}", flush=True)
     audit_info = prev.get("audit")
     if not a.no_audit:
-        audit_info = audit(listings, a.today)
+        audit_info = audit([l for l in listings if l["src"] in ok_sources], a.today)
         print(f"[auditoría] revisadas={audit_info['checked']} dudosas={len(audit_info['doubtful'])}", flush=True)
         for d in audit_info["doubtful"]:
             print(f"   dudosa {d['id']}: {d['msg']}", flush=True)
@@ -455,7 +468,7 @@ def main(argv=None):
           f"grupos_duplicados={len({l['group'] for l in act if l.get('group')})} "
           f"sin_ubicacion={sum(1 for l in act if l.get('lat') is None)} "
           f"tamaño={os.path.getsize(cat_path) // 1024} KB")
-    if not any(s["ok"] for s in stats):
+    if not any(s["ok"] for s in stats) and not a.only_failed:
         sys.exit("Ninguna fuente ha funcionado")
 
 

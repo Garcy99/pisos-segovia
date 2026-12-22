@@ -3,6 +3,10 @@ name: Escaneo diario
 on:
   schedule:
     - cron: "20 5 * * *"   # 06:20 (invierno) / 07:20 (verano) en Madrid
+    # Repescas: solo se releen las webs que fallaron. Cada ejecución sale por una dirección distinta,
+    # y algunas webs bloquean parte de las de GitHub. Si no falló ninguna, termina en segundos.
+    - cron: "20 11 * * *"
+    - cron: "20 16 * * *"
   workflow_dispatch: {}      # botón "Run workflow" y "Escanear ahora" desde la app
 
 permissions:
@@ -47,7 +51,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           GMAIL_LABEL: ${{ vars.GMAIL_LABEL || 'Pisos' }}
-        run: python -m pisos.main --data ../data
+        run: python -m pisos.main --data ../data ${{ github.event_name == 'schedule' && github.event.schedule != '20 5 * * *' && '--only-failed' || '' }}
 
       - name: Publicar en la rama data
         run: |

@@ -176,7 +176,7 @@ src_skip_sitemaps = r"(post|page|category|tag|author|attachment|elementor|agent|
 def sitemap(net: Net, src: dict) -> list[Candidate]:
     urls = _sitemap_urls(net, src["sitemap"])
     if not urls:
-        raise RuntimeError("sitemap vacío o no disponible")
+        raise RuntimeError("la web responde, pero sin la lista de anuncios (posible bloqueo)")
     rx = re.compile(src["detail"])
     names_rx = re.compile(src["names"]) if src.get("names") else None
     out: dict[str, Candidate] = {}
