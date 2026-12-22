@@ -93,7 +93,10 @@ fun RealPriceSection(l: Listing, saved: Int?, onSave: (Int?) -> Unit) {
     val ppm = l.pricePerM2 ?: return
     val ctx = LocalContext.current
     val town = l.municipio ?: l.place ?: return
-    val kind = if (ZoneIndex.group(l.type) == "casa") "casas" else "pisos"
+    val house = ZoneIndex.group(l.type) == "casa"
+    val kind = if (house) "casas" else "pisos"
+    val the = if (house) "las casas" else "los pisos"
+    val all = if (house) "todas las" else "todos los"
     var text by remember(saved) { mutableStateOf(saved?.toString() ?: "") }
     Text("Precio real de venta", style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
@@ -104,9 +107,9 @@ fun RealPriceSection(l: Listing, saved: Int?, onSave: (Int?) -> Unit) {
                 if (d > 0) "Pide un $d % más de lo que se paga" else if (d < 0) "Pide un ${-d} % menos de lo que se paga" else "Pide lo que se paga",
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text("$ppm €/m² frente a $saved €/m² de media en $kind vendidos en $town.", style = MaterialTheme.typography.bodyMedium)
+            Text("$ppm €/m² frente a $saved €/m² de media en $kind de $town, según lo que hayas apuntado.", style = MaterialTheme.typography.bodyMedium)
         } else {
-            Text("Mira en el portal del Notariado a cuánto se escrituran de verdad los $kind de $town y apúntalo aquí. Vale para todos los de ese municipio.",
+            Text("Mira en el portal del Notariado a cuánto se escrituran de verdad $the de $town y apúntalo aquí. Vale para $all de ese municipio.",
                 style = MaterialTheme.typography.bodyMedium)
         }
         OutlinedTextField(text, { text = it.filter(Char::isDigit).take(5) }, label = { Text("€/m² según notarios") }, singleLine = true,

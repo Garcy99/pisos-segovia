@@ -72,7 +72,7 @@ fun MarketTime(home: Home) {
         if (ch > 0) parts += "ha subido un $pct % desde entonces"
     }
     if (l.srcKind == "portal" && l.lastSeen.isNotEmpty()) parts += "última alerta: ${l.lastSeen}"
-    Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+    Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 10.dp))
     if (days >= 90) {
         Text("Lleva mucho tiempo anunciado: suele haber margen para negociar.",
@@ -108,7 +108,7 @@ fun ZoneSection(l: Listing) {
             )
             Text(
                 "Orientativo: compara precios pedidos, no de venta, y no tiene en cuenta estado ni extras.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -152,7 +152,7 @@ fun Calculator(l: Listing, prefs: CalcPrefs, onChange: (CalcPrefs) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Cifras orientativas. El impuesto depende de tu situación (en Castilla y León hay tipos reducidos para jóvenes, familias numerosas…): ajústalo con tu gestor.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
             }

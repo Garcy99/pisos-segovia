@@ -11,18 +11,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Respuestas con el formato real del servicio del Catastro (recortadas). */
+/** Respuestas con el formato real, datos inventados, del servicio del Catastro (recortadas). */
 class CatastroTest {
     @Test fun ficha() {
-        val r = Catastro.parse("""<consulta_dnp><bico><bi><idbi><rc><pc1>5383908</pc1><pc2>VL1258S</pc2><car>0002</car><cc1>O</cc1><cc2>A</cc2></rc></idbi>
-            <ldt>CL VALENCIANA 1 Pl:01 Pt:01</ldt><debi><luso>Residencial</luso><sfc>125</sfc><ant>1980</ant></debi></bi></bico></consulta_dnp>""") as CatastroResult.Detail
-        assertEquals("5383908VL1258S0002OA", r.info.rc)
+        val r = Catastro.parse("""<consulta_dnp><bico><bi><idbi><rc><pc1>1234567</pc1><pc2>AB1234C</pc2><car>0002</car><cc1>O</cc1><cc2>A</cc2></rc></idbi>
+            <ldt>CL INVENTADA 1 Pl:01 Pt:01</ldt><debi><luso>Residencial</luso><sfc>125</sfc><ant>1980</ant></debi></bi></bico></consulta_dnp>""") as CatastroResult.Detail
+        assertEquals("1234567AB1234C0002OA", r.info.rc)
         assertEquals(125, r.info.area)
         assertEquals(1980, r.info.year)
     }
 
     @Test fun edificioConVariasViviendas() {
-        val u = """<rcdnp><rc><pc1>6232601</pc1><pc2>VL0363S</pc2><car>0004</car><cc1>A</cc1><cc2>B</cc2></rc><loint><pt>01</pt><pu>02</pu></loint></rcdnp>"""
+        val u = """<rcdnp><rc><pc1>7654321</pc1><pc2>CD5678E</pc2><car>0004</car><cc1>A</cc1><cc2>B</cc2></rc><loint><pt>01</pt><pu>02</pu></loint></rcdnp>"""
         val r = Catastro.parse("<lrcdnp>$u$u</lrcdnp>") as CatastroResult.Units
         assertEquals(2, r.units.size)
         assertEquals("Planta 01 · Puerta 02", r.units[0].label)
@@ -38,7 +38,7 @@ class CatastroTest {
         assertEquals(listOf("CL" to "REAL ALTA", "CL" to "REAL BAJA"),
             Catastro.parseStreets("<calle><dir><tv>CL</tv><nv>REAL ALTA</nv></dir></calle><calle><dir><tv>CL</tv> <nv>REAL BAJA</nv></dir></calle>"))
         assertEquals("CUELLAR", Catastro.plain("Cuéllar"))
-        assertTrue(Catastro.isRc("5383908 VL1258S"))
+        assertTrue(Catastro.isRc("1234567 AB1234C"))
         assertFalse(Catastro.isRc("Calle Real"))
     }
 

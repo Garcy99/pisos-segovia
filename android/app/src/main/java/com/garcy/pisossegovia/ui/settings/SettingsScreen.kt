@@ -193,7 +193,7 @@ fun SettingsScreen(vm: MainViewModel) {
         }
         Text(
             "Mapas © OpenStreetMap contributors © CARTO. Los anuncios pertenecen a sus webs de origen; toca «Abrir» en cada ficha para verlos allí.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
     }

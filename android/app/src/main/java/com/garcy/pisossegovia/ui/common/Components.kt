@@ -190,7 +190,7 @@ fun HomeCard(
                 l.km?.let { if (it >= 1) append(" · a ${it.roundToInt()} km de Segovia") }
             },
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.outline,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Normal,
         )
     }

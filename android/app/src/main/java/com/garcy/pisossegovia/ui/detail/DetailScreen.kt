@@ -208,27 +208,6 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit, onCompare: (
                 }
                 MarketTime(home)
 
-                // ---------- frente a la zona y calculadora
-                if (l.pricePerM2 != null && com.garcy.pisossegovia.data.ZoneIndex.refFor(l) != null) {
-                    Divider()
-                    ZoneSection(l)
-                }
-                if (l.pricePerM2 != null && (l.municipio ?: l.place) != null) {
-                    val key = com.garcy.pisossegovia.data.ZoneIndex.group(l.type) + "|" + (l.municipio ?: l.place)
-                    Divider()
-                    RealPriceSection(l, user.realPrices[key]) { vm.setRealPrice(key, it) }
-                }
-                if (l.near.isNotEmpty() || l.drive.isNotEmpty()) {
-                    Divider()
-                    AroundSection(l)
-                }
-                Divider()
-                CatastroSection(l, user.catastro[l.id]) { vm.setCatastro(l.id, it) }
-                if (l.price != null) {
-                    Divider()
-                    Calculator(l, user.calc) { vm.setCalc(it) }
-                }
-
                 // ---------- descripción
                 val desc = home.all.mapNotNull { it.desc }.maxByOrNull { it.length }
                 if (desc != null) {
@@ -251,6 +230,27 @@ fun DetailScreen(vm: MainViewModel, id: String, onBack: () -> Unit, onCompare: (
                 Text(if (home.all.size > 1) "Anunciado en ${home.all.size} sitios" else "Anuncio original", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 home.all.forEach { s -> SourceRow(s) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) } }
+
+                // ---------- frente a la zona y calculadora
+                if (l.pricePerM2 != null && com.garcy.pisossegovia.data.ZoneIndex.refFor(l) != null) {
+                    Divider()
+                    ZoneSection(l)
+                }
+                if (l.pricePerM2 != null && (l.municipio ?: l.place) != null) {
+                    val key = com.garcy.pisossegovia.data.ZoneIndex.group(l.type) + "|" + (l.municipio ?: l.place)
+                    Divider()
+                    RealPriceSection(l, user.realPrices[key]) { vm.setRealPrice(key, it) }
+                }
+                if (l.near.isNotEmpty() || l.drive.isNotEmpty()) {
+                    Divider()
+                    AroundSection(l)
+                }
+                Divider()
+                CatastroSection(l, user.catastro[l.id]) { vm.setCatastro(l.id, it) }
+                if (l.price != null) {
+                    Divider()
+                    Calculator(l, user.calc) { vm.setCalc(it) }
+                }
 
                 // ---------- mis notas
                 Divider()

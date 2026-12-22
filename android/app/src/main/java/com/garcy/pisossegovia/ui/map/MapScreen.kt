@@ -208,7 +208,7 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                                 "calle" -> "En ${l.street ?: "su calle"} (aproximada)"
                                 else -> "Ubicación aproximada (${l.place})"
                             },
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
